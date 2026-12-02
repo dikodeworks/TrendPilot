@@ -1,0 +1,991 @@
+{
+  "name": "TrendPilot",
+  "nodes": [
+    {
+      "parameters": {
+        "color": 1,
+        "width": 560,
+        "height": 420,
+        "content": "# TrendPilot — Milestone 1\nSatu workflow, 6 blok. Tiap trigger berjalan sebagai eksekusi terpisah.\n\n| Blok | Fungsi | Trigger |\n|---|---|---|\n| **YT** | Collect YouTube | cron `5 */6 * * *` |\n| **IG** | Collect Instagram | cron `20 */12 * * *` |\n| **TH** | Collect Threads | cron `35 */6 * * *` |\n| **IN** | Ingest TikTok/X/FB | POST `/webhook/trendpilot/ingest` |\n| **AN** | Skor tren + cleanup | cron `50 * * * *`, `0 3 * * *` |\n| **API** | Tren untuk dashboard | GET `/webhook/trendpilot/trends` |\n\nLogika data ada di Postgres: `tp_ingest`, `tp_compute_trends` (db/schema.sql)."
+      },
+      "id": "9c61a3d3-e75d-45ca-938f-15154d5f6838",
+      "name": "Daftar Isi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## [YT] Collect-YouTube\n**Atas:** cari video per keyword watchlist (48 jam terakhir, urut views).\n**Bawah:** chart *mostPopular* region ID.\n\nKuota: search = 100 unit, videos = 1 unit. Kuota harian 10.000 unit → maks ±20 keyword × 4 run/hari.\n\nCredential **YouTube API Key** (Query Auth, name = `key`) di 3 node HTTP.",
+        "width": 520,
+        "height": 260,
+        "color": 3
+      },
+      "id": "2f68f9ec-c4e5-447d-b99f-8ca728b54235",
+      "name": "YT · Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5 */6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "73060faf-68c3-49f0-86b2-970c3d947d61",
+      "name": "YT · Tiap 6 jam",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT w.term, min(w.region) AS region\nFROM trendpilot.watchlist w\nJOIN trendpilot.platforms p ON p.code = w.platform\nWHERE w.platform = 'youtube' AND w.active AND p.enabled\nGROUP BY w.term\nORDER BY min(w.last_collected_at) NULLS FIRST\nLIMIT 20;",
+        "options": {}
+      },
+      "id": "37c5ebc5-cf0a-4bc5-b5c2-74293137062d",
+      "name": "YT · Ambil watchlist",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "25"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.term }}"
+            },
+            {
+              "name": "regionCode",
+              "value": "={{ $json.region || 'ID' }}"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.toUTC().minus({ hours: 48 }).toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df5060ea-f91c-4adc-8f30-a3c58799badb",
+      "name": "YT · Cari video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        260
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const ids = ($json.items || []).map(v => v.id && v.id.videoId).filter(Boolean);\nreturn { json: { ids: ids.join(','), count: ids.length } };"
+      },
+      "id": "b8efc735-c06e-4ab7-9e00-fffa2d75129d",
+      "name": "YT · Kumpulkan ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,statistics"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            },
+            {
+              "name": "id",
+              "value": "={{ $json.ids || 'none' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e554d31a-3349-4b12-b69a-1069116e4102",
+      "name": "YT · Detail video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        260
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst toRow = (v, term) => {\n  const s = v.snippet || {}, st = v.statistics || {};\n  return {\n    external_id: v.id,\n    url: `https://www.youtube.com/watch?v=${v.id}`,\n    author: s.channelTitle || null,\n    title: s.title || null,\n    body: (s.description || '').slice(0, 2000),\n    hashtags: tagsOf(`${s.title || ''}\\n${s.description || ''}`),\n    matched_term: term,\n    media_type: 'video',\n    published_at: s.publishedAt || null,\n    views: num(st.viewCount),\n    likes: num(st.likeCount),\n    comments: num(st.commentCount),\n    shares: null,\n    raw: { channelId: s.channelId || null, categoryId: s.categoryId || null, tags: (s.tags || []).slice(0, 20) },\n  };\n};\n\nconst term = $('YT · Ambil watchlist').item.json.term;\nconst rows = ($json.items || []).map(v => toRow(v, term));\nreturn { json: { platform: 'youtube', source: 'search', rows } };"
+      },
+      "id": "da7338f3-9125-40f6-ba03-c648856b4f8e",
+      "name": "YT · Normalisasi (search)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,statistics"
+            },
+            {
+              "name": "chart",
+              "value": "mostPopular"
+            },
+            {
+              "name": "regionCode",
+              "value": "ID"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "70ad535e-bc40-4bf8-85fb-1b6af3090157",
+      "name": "YT · Trending ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        480
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst toRow = (v, term) => {\n  const s = v.snippet || {}, st = v.statistics || {};\n  return {\n    external_id: v.id,\n    url: `https://www.youtube.com/watch?v=${v.id}`,\n    author: s.channelTitle || null,\n    title: s.title || null,\n    body: (s.description || '').slice(0, 2000),\n    hashtags: tagsOf(`${s.title || ''}\\n${s.description || ''}`),\n    matched_term: term,\n    media_type: 'video',\n    published_at: s.publishedAt || null,\n    views: num(st.viewCount),\n    likes: num(st.likeCount),\n    comments: num(st.commentCount),\n    shares: null,\n    raw: { channelId: s.channelId || null, categoryId: s.categoryId || null, tags: (s.tags || []).slice(0, 20) },\n  };\n};\n\nconst rows = $input.all().flatMap(i => (i.json.items || []).map(v => toRow(v, null)));\nreturn [{ json: { platform: 'youtube', source: 'chart', rows } }];"
+      },
+      "id": "cdc9325b-8aa8-4cde-b001-f6522343a50b",
+      "name": "YT · Normalisasi (chart)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_ingest($1, $2, $3::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
+        }
+      },
+      "id": "d002fe27-dc39-4de3-b656-37837b860d03",
+      "name": "YT · Simpan ke DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1320,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## [IG] Collect-Instagram\nHashtag watchlist → `ig_hashtag_search` → `top_media`.\n\nBatas Meta: **30 hashtag unik / 7 hari** per akun IG → query dibatasi 30.\nButuh akun IG Professional + izin *Instagram Public Content Access*.\n\nIsi `platforms.config.ig_user_id` (lihat db/seed.sql).\nCredential **Meta Graph Token** (Query Auth, name = `access_token`) di 2 node HTTP.",
+        "width": 520,
+        "height": 280,
+        "color": 4
+      },
+      "id": "61f8a19c-7559-477b-8a64-824a81890db3",
+      "name": "IG · Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "20 */12 * * *"
+            }
+          ]
+        }
+      },
+      "id": "950a3377-57a1-45d0-af02-a2cac2993843",
+      "name": "IG · Tiap 12 jam",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT w.term,\n       p.config->>'ig_user_id' AS ig_user_id,\n       coalesce(p.config->>'graph_version', 'v24.0') AS graph_version\nFROM trendpilot.watchlist w\nJOIN trendpilot.platforms p ON p.code = w.platform\nWHERE w.platform = 'instagram' AND w.term_type = 'hashtag' AND w.active AND p.enabled\n  AND coalesce(p.config->>'ig_user_id', '') NOT IN ('', 'ISI_IG_USER_ID')\nGROUP BY w.term, p.config\nORDER BY min(w.last_collected_at) NULLS FIRST\nLIMIT 30;",
+        "options": {}
+      },
+      "id": "71f03b75-8333-4e36-a37c-86322534c22c",
+      "name": "IG · Ambil watchlist",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/{{ $json.graph_version }}/ig_hashtag_search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "user_id",
+              "value": "={{ $json.ig_user_id }}"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.term }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ee094a5d-9ae9-4654-9059-032a5e27ed69",
+      "name": "IG · Cari hashtag ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        1120
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/{{ $('IG · Ambil watchlist').item.json.graph_version }}/{{ ($json.data && $json.data[0] && $json.data[0].id) || 'none' }}/top_media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "user_id",
+              "value": "={{ $('IG · Ambil watchlist').item.json.ig_user_id }}"
+            },
+            {
+              "name": "fields",
+              "value": "id,caption,media_type,permalink,timestamp,like_count,comments_count"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "13fc1eae-e706-4903-9735-51445afc3ab8",
+      "name": "IG · Top media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        1120
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst term = $('IG · Ambil watchlist').item.json.term;\nconst rows = ($json.data || []).map(m => ({\n  external_id: m.id,\n  url: m.permalink || null,\n  author: null,\n  title: null,\n  body: (m.caption || '').slice(0, 2000),\n  hashtags: [...new Set([term, ...tagsOf(m.caption)])],\n  matched_term: term,\n  media_type: (m.media_type || '').toLowerCase() || null,\n  published_at: m.timestamp || null,\n  views: null,\n  likes: num(m.like_count),\n  comments: num(m.comments_count),\n  shares: null,\n  raw: null,\n}));\nreturn { json: { platform: 'instagram', source: 'hashtag_top', rows } };"
+      },
+      "id": "caec44ae-0e8e-47ed-a81a-f810d0700639",
+      "name": "IG · Normalisasi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_ingest($1, $2, $3::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
+        }
+      },
+      "id": "5eb2fe9f-193b-404f-a78f-80bbcd94d084",
+      "name": "IG · Simpan ke DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1100,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## [TH] Collect-Threads\nKeyword watchlist → Threads `keyword_search` (TOP).\n\nBatas: **500 query / 7 hari** → 15 keyword × 4 run/hari = 420.\nAPI publik tidak memberi like/reply → tren Threads dinilai dari **volume post**.\nKeyword ikut disimpan sebagai term (spasi dihapus) agar volumenya terukur.\n\nCredential **Threads Token** (Query Auth, name = `access_token`).",
+        "width": 520,
+        "height": 280,
+        "color": 7
+      },
+      "id": "f38ee6e6-aea0-4fce-a119-c42ebc50333d",
+      "name": "TH · Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "35 */6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "6f9cf994-cbe3-494a-a50a-27b5696d18f6",
+      "name": "TH · Tiap 6 jam",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT w.term\nFROM trendpilot.watchlist w\nJOIN trendpilot.platforms p ON p.code = w.platform\nWHERE w.platform = 'threads' AND w.active AND p.enabled\nGROUP BY w.term\nORDER BY min(w.last_collected_at) NULLS FIRST\nLIMIT 15;",
+        "options": {}
+      },
+      "id": "2d829e3d-7786-460b-adab-46463a271625",
+      "name": "TH · Ambil watchlist",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://graph.threads.net/v1.0/keyword_search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.term }}"
+            },
+            {
+              "name": "search_type",
+              "value": "TOP"
+            },
+            {
+              "name": "fields",
+              "value": "id,text,media_type,permalink,timestamp,username"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7f2debc7-fc31-4e73-ac02-be27f23f0b3f",
+      "name": "TH · Keyword search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        1760
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst term = $('TH · Ambil watchlist').item.json.term;\nconst pseudo = term.replace(/\\s+/g, '').toLowerCase();\nconst rows = ($json.data || []).map(p => ({\n  external_id: p.id,\n  url: p.permalink || null,\n  author: p.username || null,\n  title: null,\n  body: (p.text || '').slice(0, 2000),\n  hashtags: [...new Set([pseudo, ...tagsOf(p.text)])],\n  matched_term: term,\n  media_type: (p.media_type || '').toLowerCase() || null,\n  published_at: p.timestamp || null,\n  views: null, likes: null, comments: null, shares: null,\n  raw: null,\n}));\nreturn { json: { platform: 'threads', source: 'keyword_top', rows } };"
+      },
+      "id": "3d22ca24-2a2d-4129-8bf5-25202cef0a65",
+      "name": "TH · Normalisasi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_ingest($1, $2, $3::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
+        }
+      },
+      "id": "f1f82ed2-7c5b-4c66-b290-c32ae8804f66",
+      "name": "TH · Simpan ke DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        880,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## [IN] Ingest (webhook)\nJalur data untuk **TikTok, X, Facebook** (tanpa API tren gratis): hasil Apify free tier, ekspor CSV→JSON, ekstensi browser, atau input manual.\n\n`POST /webhook/trendpilot/ingest` + header auth.\nContoh body: lihat docs/ingest-api.md.\n\nCredential **TrendPilot API Key** (Header Auth) di node Webhook.",
+        "width": 480,
+        "height": 260,
+        "color": 2
+      },
+      "id": "22d0b563-8683-440f-8a50-8d3a1433446b",
+      "name": "IN · Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        2020
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trendpilot/ingest",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "95539a45-2733-4a8b-bcd5-eded36fb1e8f",
+      "name": "IN · Webhook ingest",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        2380
+      ],
+      "webhookId": "0b002ff5-2eee-41b5-ac29-7e7ab477c89d"
+    },
+    {
+      "parameters": {
+        "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst body = $json.body || {};\nconst platform = String(body.platform || '').trim().toLowerCase();\nif (!/^[a-z0-9_]{1,30}$/.test(platform)) throw new Error(`platform tidak valid: ${body.platform}`);\nconst items = Array.isArray(body.items) ? body.items : [];\nif (!items.length) throw new Error('items kosong');\nif (items.length > 2000) throw new Error('maksimal 2000 item per request');\n\nconst toIso = (v) => {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  const d = isNaN(n) ? new Date(v) : new Date(n < 1e12 ? n * 1000 : n); // dukung unix detik/milidetik\n  return isNaN(d.getTime()) ? null : d.toISOString();\n};\n\nconst rows = items.map(it => {\n  const text = it.body ?? it.text ?? it.caption ?? it.desc ?? null;\n  const given = Array.isArray(it.hashtags) ? it.hashtags : [];\n  return {\n    external_id: String(it.external_id ?? it.id ?? ''),\n    url: it.url ?? null,\n    author: it.author ?? null,\n    title: it.title ?? null,\n    body: text ? String(text).slice(0, 2000) : null,\n    hashtags: [...new Set([...given.map(h => String(h).replace(/^#/, '').toLowerCase()), ...tagsOf(`${it.title || ''}\\n${text || ''}`)])].filter(Boolean),\n    matched_term: it.matched_term ?? body.matched_term ?? null,\n    media_type: it.media_type ?? null,\n    published_at: toIso(it.published_at ?? it.createTime ?? it.create_time ?? it.timestamp ?? it.created_at),\n    views: num(it.views), likes: num(it.likes), comments: num(it.comments), shares: num(it.shares),\n    raw: it.raw ?? null,\n  };\n});\nreturn [{ json: { platform, source: String(body.source || 'ingest').slice(0, 40), rows } }];"
+      },
+      "id": "0a35c270-16ed-43d2-97c6-9329d7449910",
+      "name": "IN · Validasi & normalisasi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        2380
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_ingest($1, $2, $3::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
+        }
+      },
+      "id": "4b0e304b-3ad4-442b-926c-304e3406aac6",
+      "name": "IN · Simpan ke DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        2380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## [AN] Analyze\n**Tiap jam (menit 50):** hitung skor tren 24 jam, top 50 per platform → `trend_scores`.\n**Harian 03:00:** bersihkan snapshot > 30 hari, skor & log > 90 hari.\n\nRumus skor ada di `tp_compute_trends` (db/schema.sql).",
+        "width": 480,
+        "height": 220,
+        "color": 5
+      },
+      "id": "f198ebc1-5a97-426f-84c9-41b02bc02901",
+      "name": "AN · Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        2640
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "50 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "1ec19565-05da-4641-bb1d-e1c9aff52c80",
+      "name": "AN · Tiap jam",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        2960
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_compute_trends('24 hours', 50);",
+        "options": {}
+      },
+      "id": "731db3c0-e9c8-4bb2-8c17-b40a72fe10e6",
+      "name": "AN · Hitung skor tren",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        2960
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      },
+      "id": "a9490482-ba30-4165-b0e5-73cee6fde5d9",
+      "name": "AN · Harian 03:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        3160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_cleanup();",
+        "options": {}
+      },
+      "id": "253c5bfa-b0a7-4a5b-bbe6-7cc1f31442a8",
+      "name": "AN · Bersihkan data lama",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        3160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## [API] API-Trends\n`GET /webhook/trendpilot/trends?platform=youtube&limit=20`\n\nTanpa `platform` = semua platform. Limit default 20, maks 200 per request.\nDipakai dashboard. Credential **TrendPilot API Key** (Header Auth).",
+        "width": 460,
+        "height": 200,
+        "color": 6
+      },
+      "id": "988b63db-8fd3-4be9-9d37-9ef4042f89e4",
+      "name": "API · Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        3420
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "trendpilot/trends",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "allEntries",
+        "options": {}
+      },
+      "id": "f6f26f90-f5f5-4dd1-a8a0-291282ece70e",
+      "name": "API · Webhook trends",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        3720
+      ],
+      "webhookId": "4c369e71-b7f1-441b-a4dc-4d86d972fa0d"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT platform, rank, term, score, posts_24h, posts_prev_24h, growth,\n       engagement_24h, velocity_24h, sample_urls, computed_at\nFROM trendpilot.v_trends_latest\nWHERE ($1 = '' OR platform = $1)\nORDER BY platform, rank\nLIMIT $2::int;",
+        "options": {
+          "queryReplacement": "={{ [ String($json.query.platform || '').toLowerCase(), Math.min(Number($json.query.limit) || 20, 200) ] }}"
+        }
+      },
+      "id": "0498fb8c-b4b1-42bf-a42c-c2fcf1b82900",
+      "name": "API · Ambil tren terbaru",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        3720
+      ]
+    }
+  ],
+  "connections": {
+    "YT · Tiap 6 jam": {
+      "main": [
+        [
+          {
+            "node": "YT · Ambil watchlist",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "YT · Trending ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YT · Ambil watchlist": {
+      "main": [
+        [
+          {
+            "node": "YT · Cari video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YT · Cari video": {
+      "main": [
+        [
+          {
+            "node": "YT · Kumpulkan ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YT · Kumpulkan ID": {
+      "main": [
+        [
+          {
+            "node": "YT · Detail video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YT · Detail video": {
+      "main": [
+        [
+          {
+            "node": "YT · Normalisasi (search)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YT · Normalisasi (search)": {
+      "main": [
+        [
+          {
+            "node": "YT · Simpan ke DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YT · Trending ID": {
+      "main": [
+        [
+          {
+            "node": "YT · Normalisasi (chart)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YT · Normalisasi (chart)": {
+      "main": [
+        [
+          {
+            "node": "YT · Simpan ke DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Tiap 12 jam": {
+      "main": [
+        [
+          {
+            "node": "IG · Ambil watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Ambil watchlist": {
+      "main": [
+        [
+          {
+            "node": "IG · Cari hashtag ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Cari hashtag ID": {
+      "main": [
+        [
+          {
+            "node": "IG · Top media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Top media": {
+      "main": [
+        [
+          {
+            "node": "IG · Normalisasi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Normalisasi": {
+      "main": [
+        [
+          {
+            "node": "IG · Simpan ke DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TH · Tiap 6 jam": {
+      "main": [
+        [
+          {
+            "node": "TH · Ambil watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TH · Ambil watchlist": {
+      "main": [
+        [
+          {
+            "node": "TH · Keyword search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TH · Keyword search": {
+      "main": [
+        [
+          {
+            "node": "TH · Normalisasi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TH · Normalisasi": {
+      "main": [
+        [
+          {
+            "node": "TH · Simpan ke DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IN · Webhook ingest": {
+      "main": [
+        [
+          {
+            "node": "IN · Validasi & normalisasi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IN · Validasi & normalisasi": {
+      "main": [
+        [
+          {
+            "node": "IN · Simpan ke DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AN · Tiap jam": {
+      "main": [
+        [
+          {
+            "node": "AN · Hitung skor tren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AN · Harian 03:00": {
+      "main": [
+        [
+          {
+            "node": "AN · Bersihkan data lama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API · Webhook trends": {
+      "main": [
+        [
+          {
+            "node": "API · Ambil tren terbaru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false
+}
