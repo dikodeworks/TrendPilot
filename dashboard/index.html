@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>TrendPilot Admin</title>
+<!-- TrendPilot dashboard v1.2 -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M7 21l6-6 4 4 8-9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script src="config.js"></script>
 <style>
@@ -67,6 +68,8 @@ textarea{min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospac
 .nav svg{width:18px;height:18px;flex:none;opacity:.9}
 .side .me{margin-top:auto;padding:12px 10px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
 .side .me b{color:#fff;display:block}
+.ver{font-size:11.5px;color:#64748b;margin-top:8px}
+.auth .ver{text-align:center;margin-top:18px;color:var(--muted)}
 .main{min-width:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 28px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .top h2{margin:0;font-size:18px}
@@ -171,6 +174,7 @@ td.act{white-space:nowrap;text-align:right}
         <button type="button" class="linkbtn" id="otp-resend" disabled>Kirim ulang kode</button>
       </div>
     </form>
+    <div class="ver" id="ver-login"></div>
   </div>
 </section>
 
@@ -200,6 +204,7 @@ td.act{white-space:nowrap;text-align:right}
 
 <script>
 "use strict";
+const TP_VERSION = "1.2";   // samakan dengan file VERSION
 // =====================================================================
 // Utilitas
 // =====================================================================
@@ -391,7 +396,8 @@ function renderNav() {
   }
   $("#nav").innerHTML = html;
   const u = state.user;
-  $("#me").innerHTML = `<b>${esc(u.full_name || u.username)}</b><span class="muted">@${esc(u.username)}</span><div style="margin-top:6px">${u.roles.map(r => `<span class="chip brand">${esc(r)}</span>`).join("")}</div>`;
+  $("#me").innerHTML = `<b>${esc(u.full_name || u.username)}</b><span class="muted">@${esc(u.username)}</span><div style="margin-top:6px">${u.roles.map(r => `<span class="chip brand">${esc(r)}</span>`).join("")}</div>
+    <div class="ver">TrendPilot v${esc(TP_VERSION)}${state.dbVersion && state.dbVersion !== TP_VERSION ? ` · <span style="color:#fbbf24" title="Versi database berbeda">DB v${esc(state.dbVersion)}</span>` : ""}</div>`;
   $("#ws-label").textContent = u.workspace_name ? "Workspace: " + u.workspace_name : (can("scope.all") ? "Semua workspace" : "");
 }
 
@@ -420,6 +426,8 @@ function enterApp(user) {
 }
 
 async function boot() {
+  $("#ver-login").textContent = "v" + TP_VERSION;
+  document.title = "TrendPilot Admin v" + TP_VERSION;
   if (!API || API.includes("domain-anda.com")) {
     showLogin("API_BASE belum diatur di config.js."); return;
   }
@@ -428,6 +436,7 @@ async function boot() {
     const r = await api("me");
     if (!r.ok) return showLogin(r.error);
     document.querySelectorAll(".app-name").forEach(e => e.textContent = r.app_name || "TrendPilot");
+    state.dbVersion = r.db_version;
     enterApp(r.user);
   } catch { /* sudah ditangani */ }
 }
@@ -829,8 +838,8 @@ async function pageAudit(el) {
 // HALAMAN: Profil
 // =====================================================================
 async function pageProfile(el) {
-  const u = must(await api("me")).user;
-  state.user = u; state.perms = u.permissions;
+  const me = must(await api("me")); const u = me.user;
+  state.user = u; state.perms = u.permissions; state.dbVersion = me.db_version;
   el.innerHTML = `${u.must_change_password ? '<div class="alert warn">Anda wajib mengganti password sebelum memakai dashboard.</div>' : ""}
     <div class="cols" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">
     <div class="card"><div class="hd"><h3>Akun</h3></div><div class="bd">
@@ -842,6 +851,7 @@ async function pageProfile(el) {
         <tr><td class="muted">Workspace</td><td>${esc(u.workspace_name || (can("scope.all") ? "Semua workspace" : "–"))}</td></tr>
         <tr><td class="muted">Peran</td><td>${u.roles.map(r => `<span class="chip brand">${esc(r)}</span>`).join("")}</td></tr>
         <tr><td class="muted">Izin</td><td>${u.permissions.map(p => `<span class="chip">${esc(p)}</span>`).join("")}</td></tr>
+        <tr><td class="muted">Versi</td><td>Dashboard v${esc(TP_VERSION)} · Database v${esc(state.dbVersion || "?")}</td></tr>
       </tbody></table></div></div>
     <div class="card"><div class="hd"><h3>Ganti password</h3></div><div class="bd">
       <form id="pw-form"><div id="pw-err" class="alert err hidden"></div>

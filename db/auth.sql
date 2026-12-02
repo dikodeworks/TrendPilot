@@ -1,5 +1,5 @@
 -- =====================================================================
--- TrendPilot — Auth, 2FA email & Role-Based Access Control (RBAC)
+-- TrendPilot v1.2 — Auth, 2FA email & Role-Based Access Control (RBAC)
 -- Jalankan SETELAH schema.sql:   psql "$DATABASE_URL" -f db/auth.sql
 -- Aman dijalankan ulang (idempotent).
 --
@@ -32,6 +32,11 @@ INSERT INTO app_settings (key, value, description) VALUES
   ('login_max_fail',   '5',   'Salah password sebelum akun dikunci'),
   ('lock_minutes',     '15',  'Lama akun terkunci (menit)')
 ON CONFLICT (key) DO NOTHING;
+
+-- Versi skema database. Selalu ditimpa saat file ini dijalankan (jangan diubah manual).
+INSERT INTO app_settings (key, value, description)
+VALUES ('app_version', '1.2', 'Versi skema database TrendPilot (otomatis, jangan diubah)')
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
 
 -- ---------------------------------------------------------------------
 -- RBAC: permissions -> roles -> users
@@ -473,7 +478,8 @@ BEGIN
   CASE p_action
 
   WHEN 'me' THEN
-    v_res := jsonb_build_object('user', _tp_user_json(v_uid), 'app_name', _tp_setting('app_name', 'TrendPilot'));
+    v_res := jsonb_build_object('user', _tp_user_json(v_uid), 'app_name', _tp_setting('app_name', 'TrendPilot'),
+                                'db_version', _tp_setting('app_version', '?'));
 
   WHEN 'logout' THEN
     UPDATE sessions SET revoked_at = now() WHERE id = s.sid;
@@ -741,6 +747,7 @@ BEGIN
 
   WHEN 'settings.save' THEN
     IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = p->>'key') THEN RAISE EXCEPTION 'Pengaturan tidak dikenal'; END IF;
+    IF p->>'key' = 'app_version' THEN RAISE EXCEPTION 'Versi diatur otomatis oleh db/auth.sql'; END IF;
     IF p->>'key' IN ('session_hours', 'otp_minutes', 'otp_max_attempts', 'login_max_fail', 'lock_minutes')
        AND coalesce(p->>'value', '') !~ '^[1-9][0-9]{0,3}$' THEN
       RAISE EXCEPTION 'Nilai harus angka bulat positif';

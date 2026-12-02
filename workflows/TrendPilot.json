@@ -1,14 +1,17 @@
 {
   "name": "TrendPilot",
+  "meta": {
+    "trendpilotVersion": "1.2"
+  },
   "nodes": [
     {
       "parameters": {
         "color": 1,
         "width": 620,
         "height": 520,
-        "content": "# TrendPilot — Milestone 1\nSatu workflow, 6 blok. Tiap trigger berjalan sebagai eksekusi terpisah.\n\n| Blok | Fungsi | Trigger |\n|---|---|---|\n| **YT** | Collect YouTube | cron `5 */6 * * *` |\n| **IG** | Collect Instagram | cron `20 */12 * * *` |\n| **TH** | Collect Threads | cron `35 */6 * * *` |\n| **IN** | Ingest TikTok/X/FB | POST `/webhook/trendpilot/ingest` |\n| **AN** | Skor tren + cleanup | cron `50 * * * *`, `0 3 * * *` |\n| **API** | Tren untuk sistem lain (API key) | GET `/webhook/trendpilot/trends` |\n| **AU** | Login + OTP email | POST `/webhook/trendpilot/auth/login`, `/auth/verify` |\n| **ADM** | API dashboard admin (RBAC) | POST `/webhook/trendpilot/admin` |\n\n⚠️ Simpan data eksekusi sukses = **None** (agar password & OTP tidak tersimpan di riwayat n8n).\n\nLogika data ada di Postgres: `tp_ingest`, `tp_compute_trends` (db/schema.sql)."
+        "content": "# TrendPilot v1.2\nSatu workflow, 8 blok. Tiap trigger berjalan sebagai eksekusi terpisah.\n\n| Blok | Fungsi | Trigger |\n|---|---|---|\n| **YT** | Collect YouTube | cron `5 */6 * * *` |\n| **IG** | Collect Instagram | cron `20 */12 * * *` |\n| **TH** | Collect Threads | cron `35 */6 * * *` |\n| **IN** | Ingest TikTok/X/FB | POST `/webhook/trendpilot/ingest` |\n| **AN** | Skor tren + cleanup | cron `50 * * * *`, `0 3 * * *` |\n| **API** | Tren untuk sistem lain (API key) | GET `/webhook/trendpilot/trends` |\n| **AU** | Login + OTP email | POST `/webhook/trendpilot/auth/login`, `/auth/verify` |\n| **ADM** | API dashboard admin (RBAC) | POST `/webhook/trendpilot/admin` |\n\n⚠️ Simpan data eksekusi sukses = **None** (agar password & OTP tidak tersimpan di riwayat n8n).\n\nLogika data ada di Postgres: `tp_ingest`, `tp_compute_trends` (db/schema.sql).\n\nRiwayat perubahan: CHANGELOG.md"
       },
-      "id": "55480cc4-9fcf-402c-af23-43fd7c034c6f",
+      "id": "016b0d5e-e26d-4576-84dd-abf475d2ab3c",
       "name": "Daftar Isi",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -24,7 +27,7 @@
         "height": 260,
         "color": 3
       },
-      "id": "a0d812ec-1983-49df-8bc5-c41da14eb8a6",
+      "id": "49fd26c7-57fa-44c7-b6a7-d5b05439ca1c",
       "name": "YT · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -44,7 +47,7 @@
           ]
         }
       },
-      "id": "462a18c7-205a-4bf0-a95d-fc95981240f5",
+      "id": "e77ce87e-e887-41ff-baa8-638ed319e7b5",
       "name": "YT · Tiap 6 jam",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -59,7 +62,7 @@
         "query": "SELECT w.term, min(w.region) AS region\nFROM trendpilot.watchlist w\nJOIN trendpilot.platforms p ON p.code = w.platform\nWHERE w.platform = 'youtube' AND w.active AND p.enabled\nGROUP BY w.term\nORDER BY min(w.last_collected_at) NULLS FIRST\nLIMIT 20;",
         "options": {}
       },
-      "id": "701a4086-2bd1-4ad6-92df-e13820a3e163",
+      "id": "6957898f-2893-4f2d-b7b7-650ecef54a40",
       "name": "YT · Ambil watchlist",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -108,7 +111,7 @@
         },
         "options": {}
       },
-      "id": "1b887e19-235f-42f8-b35f-0fe40bdc621a",
+      "id": "662d9f0e-0d24-4b1c-afc9-5ea6d76d92f1",
       "name": "YT · Cari video",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -126,7 +129,7 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const ids = ($json.items || []).map(v => v.id && v.id.videoId).filter(Boolean);\nreturn { json: { ids: ids.join(','), count: ids.length } };"
       },
-      "id": "8a61fc15-f979-4130-9f41-514ed54cf7bc",
+      "id": "785fe621-2f72-40b2-aae4-78ef0fb8190a",
       "name": "YT · Kumpulkan ID",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -159,7 +162,7 @@
         },
         "options": {}
       },
-      "id": "e0583c90-83d4-4a93-a882-3a9cc9fc79fe",
+      "id": "a6f3a089-d09b-4384-865f-fc95edfbe35d",
       "name": "YT · Detail video",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -177,7 +180,7 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst toRow = (v, term) => {\n  const s = v.snippet || {}, st = v.statistics || {};\n  return {\n    external_id: v.id,\n    url: `https://www.youtube.com/watch?v=${v.id}`,\n    author: s.channelTitle || null,\n    title: s.title || null,\n    body: (s.description || '').slice(0, 2000),\n    hashtags: tagsOf(`${s.title || ''}\\n${s.description || ''}`),\n    matched_term: term,\n    media_type: 'video',\n    published_at: s.publishedAt || null,\n    views: num(st.viewCount),\n    likes: num(st.likeCount),\n    comments: num(st.commentCount),\n    shares: null,\n    raw: { channelId: s.channelId || null, categoryId: s.categoryId || null, tags: (s.tags || []).slice(0, 20) },\n  };\n};\n\nconst term = $('YT · Ambil watchlist').item.json.term;\nconst rows = ($json.items || []).map(v => toRow(v, term));\nreturn { json: { platform: 'youtube', source: 'search', rows } };"
       },
-      "id": "00eb29a4-15ce-4672-841b-e34d4c4ca6db",
+      "id": "2080b161-75ee-461b-8c66-6d11a19c8732",
       "name": "YT · Normalisasi (search)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -214,7 +217,7 @@
         },
         "options": {}
       },
-      "id": "6cbf245f-af35-4161-b181-c204871a1a40",
+      "id": "029471c0-1b42-46f3-ab62-a57e0adee668",
       "name": "YT · Trending ID",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -231,7 +234,7 @@
       "parameters": {
         "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst toRow = (v, term) => {\n  const s = v.snippet || {}, st = v.statistics || {};\n  return {\n    external_id: v.id,\n    url: `https://www.youtube.com/watch?v=${v.id}`,\n    author: s.channelTitle || null,\n    title: s.title || null,\n    body: (s.description || '').slice(0, 2000),\n    hashtags: tagsOf(`${s.title || ''}\\n${s.description || ''}`),\n    matched_term: term,\n    media_type: 'video',\n    published_at: s.publishedAt || null,\n    views: num(st.viewCount),\n    likes: num(st.likeCount),\n    comments: num(st.commentCount),\n    shares: null,\n    raw: { channelId: s.channelId || null, categoryId: s.categoryId || null, tags: (s.tags || []).slice(0, 20) },\n  };\n};\n\nconst rows = $input.all().flatMap(i => (i.json.items || []).map(v => toRow(v, null)));\nreturn [{ json: { platform: 'youtube', source: 'chart', rows } }];"
       },
-      "id": "89d70a81-2d16-4274-9821-b73806b4d2af",
+      "id": "fb3dae18-7256-4bf1-ac1f-6c09a9db5aca",
       "name": "YT · Normalisasi (chart)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -248,7 +251,7 @@
           "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
         }
       },
-      "id": "917ab9c1-82b7-4085-bc1d-0fe66e6283d8",
+      "id": "e909605d-af47-486a-963f-f4fea4c79edb",
       "name": "YT · Simpan ke DB",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -264,7 +267,7 @@
         "height": 280,
         "color": 4
       },
-      "id": "79685959-3a42-44c0-9089-473ac8cc9281",
+      "id": "b41be1af-21bf-4748-a26d-51be4ae55807",
       "name": "IG · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -284,7 +287,7 @@
           ]
         }
       },
-      "id": "28ef576f-886e-48e4-a84e-213c183d76f2",
+      "id": "5d1f4df2-ea50-4225-918c-a1288f4b66cd",
       "name": "IG · Tiap 12 jam",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -299,7 +302,7 @@
         "query": "SELECT w.term,\n       p.config->>'ig_user_id' AS ig_user_id,\n       coalesce(p.config->>'graph_version', 'v24.0') AS graph_version\nFROM trendpilot.watchlist w\nJOIN trendpilot.platforms p ON p.code = w.platform\nWHERE w.platform = 'instagram' AND w.term_type = 'hashtag' AND w.active AND p.enabled\n  AND coalesce(p.config->>'ig_user_id', '') NOT IN ('', 'ISI_IG_USER_ID')\nGROUP BY w.term, p.config\nORDER BY min(w.last_collected_at) NULLS FIRST\nLIMIT 30;",
         "options": {}
       },
-      "id": "ff701144-8396-4492-9a24-6527353b18ae",
+      "id": "688fea75-8ac6-42ff-96ac-a41c43a1c673",
       "name": "IG · Ambil watchlist",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -328,7 +331,7 @@
         },
         "options": {}
       },
-      "id": "d0037548-2062-44c3-bc13-76a53294a14d",
+      "id": "7a735798-f128-4320-80be-eccf119ef334",
       "name": "IG · Cari hashtag ID",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -365,7 +368,7 @@
         },
         "options": {}
       },
-      "id": "67a65f2c-a626-401b-8c2b-571248119856",
+      "id": "14afa864-7125-4d50-9997-9fc7344addf1",
       "name": "IG · Top media",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -383,7 +386,7 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst term = $('IG · Ambil watchlist').item.json.term;\nconst rows = ($json.data || []).map(m => ({\n  external_id: m.id,\n  url: m.permalink || null,\n  author: null,\n  title: null,\n  body: (m.caption || '').slice(0, 2000),\n  hashtags: [...new Set([term, ...tagsOf(m.caption)])],\n  matched_term: term,\n  media_type: (m.media_type || '').toLowerCase() || null,\n  published_at: m.timestamp || null,\n  views: null,\n  likes: num(m.like_count),\n  comments: num(m.comments_count),\n  shares: null,\n  raw: null,\n}));\nreturn { json: { platform: 'instagram', source: 'hashtag_top', rows } };"
       },
-      "id": "879381ee-7866-40be-88ae-215be252d862",
+      "id": "16af03b4-28b6-4de4-a799-afb2a04e418f",
       "name": "IG · Normalisasi",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -400,7 +403,7 @@
           "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
         }
       },
-      "id": "7c4c5c12-6dfc-4974-92fa-995c0a75e36d",
+      "id": "e24a13f7-2749-4df0-a8de-7c9e18b8d5bc",
       "name": "IG · Simpan ke DB",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -416,7 +419,7 @@
         "height": 280,
         "color": 7
       },
-      "id": "04b11eb0-3797-4ec8-8de1-8856dc3af29b",
+      "id": "24cc192f-cc4c-451f-a3ae-73d473c6d3b2",
       "name": "TH · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -436,7 +439,7 @@
           ]
         }
       },
-      "id": "7d3f82c7-b5da-49ed-b70e-0ebd513a462f",
+      "id": "969d9fad-1281-41c5-8999-b8f66d8080a3",
       "name": "TH · Tiap 6 jam",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -451,7 +454,7 @@
         "query": "SELECT w.term\nFROM trendpilot.watchlist w\nJOIN trendpilot.platforms p ON p.code = w.platform\nWHERE w.platform = 'threads' AND w.active AND p.enabled\nGROUP BY w.term\nORDER BY min(w.last_collected_at) NULLS FIRST\nLIMIT 15;",
         "options": {}
       },
-      "id": "02a81f19-2f9e-4115-be3e-23e7d9eda8f9",
+      "id": "1b49f391-9ce6-436d-aa2f-1151f95dd05c",
       "name": "TH · Ambil watchlist",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -484,7 +487,7 @@
         },
         "options": {}
       },
-      "id": "9bef0f17-11d6-4ecd-bc2d-5c4fbb61057f",
+      "id": "0799fe30-f24d-4a38-a539-2ce99fc57f94",
       "name": "TH · Keyword search",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -502,7 +505,7 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst term = $('TH · Ambil watchlist').item.json.term;\nconst pseudo = term.replace(/\\s+/g, '').toLowerCase();\nconst rows = ($json.data || []).map(p => ({\n  external_id: p.id,\n  url: p.permalink || null,\n  author: p.username || null,\n  title: null,\n  body: (p.text || '').slice(0, 2000),\n  hashtags: [...new Set([pseudo, ...tagsOf(p.text)])],\n  matched_term: term,\n  media_type: (p.media_type || '').toLowerCase() || null,\n  published_at: p.timestamp || null,\n  views: null, likes: null, comments: null, shares: null,\n  raw: null,\n}));\nreturn { json: { platform: 'threads', source: 'keyword_top', rows } };"
       },
-      "id": "19810984-50af-4138-a945-82977280976f",
+      "id": "283b8ee6-f750-4b83-ad28-7b52d40f6b7e",
       "name": "TH · Normalisasi",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -519,7 +522,7 @@
           "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
         }
       },
-      "id": "728e6579-80ba-4853-86df-c936f12e20c8",
+      "id": "135468b2-9d6e-4a28-9931-c471cd526a22",
       "name": "TH · Simpan ke DB",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -535,7 +538,7 @@
         "height": 260,
         "color": 2
       },
-      "id": "8859a05b-31b0-4b1f-8ada-8eaf07080365",
+      "id": "37762288-1f9e-4ee8-bd9d-f048cdc49a47",
       "name": "IN · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -553,7 +556,7 @@
         "responseData": "firstEntryJson",
         "options": {}
       },
-      "id": "b07c14c7-0497-46bb-8355-6a42cd0b62ca",
+      "id": "9fd7edf7-9258-4287-b9e4-c52dc8cdfeea",
       "name": "IN · Webhook ingest",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -561,13 +564,13 @@
         0,
         2380
       ],
-      "webhookId": "15c31351-8e9d-4b2e-bf7a-fc1e39a8890b"
+      "webhookId": "daf9aa80-bc88-4172-ac31-f92988aadd22"
     },
     {
       "parameters": {
         "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst body = $json.body || {};\nconst platform = String(body.platform || '').trim().toLowerCase();\nif (!/^[a-z0-9_]{1,30}$/.test(platform)) throw new Error(`platform tidak valid: ${body.platform}`);\nconst items = Array.isArray(body.items) ? body.items : [];\nif (!items.length) throw new Error('items kosong');\nif (items.length > 2000) throw new Error('maksimal 2000 item per request');\n\nconst toIso = (v) => {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  const d = isNaN(n) ? new Date(v) : new Date(n < 1e12 ? n * 1000 : n); // dukung unix detik/milidetik\n  return isNaN(d.getTime()) ? null : d.toISOString();\n};\n\nconst rows = items.map(it => {\n  const text = it.body ?? it.text ?? it.caption ?? it.desc ?? null;\n  const given = Array.isArray(it.hashtags) ? it.hashtags : [];\n  return {\n    external_id: String(it.external_id ?? it.id ?? ''),\n    url: it.url ?? null,\n    author: it.author ?? null,\n    title: it.title ?? null,\n    body: text ? String(text).slice(0, 2000) : null,\n    hashtags: [...new Set([...given.map(h => String(h).replace(/^#/, '').toLowerCase()), ...tagsOf(`${it.title || ''}\\n${text || ''}`)])].filter(Boolean),\n    matched_term: it.matched_term ?? body.matched_term ?? null,\n    media_type: it.media_type ?? null,\n    published_at: toIso(it.published_at ?? it.createTime ?? it.create_time ?? it.timestamp ?? it.created_at),\n    views: num(it.views), likes: num(it.likes), comments: num(it.comments), shares: num(it.shares),\n    raw: it.raw ?? null,\n  };\n});\nreturn [{ json: { platform, source: String(body.source || 'ingest').slice(0, 40), rows } }];"
       },
-      "id": "83a45027-83e9-40f8-aa5b-c7b494a2d15e",
+      "id": "109104c1-9cae-47ba-b795-322b149f8c47",
       "name": "IN · Validasi & normalisasi",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -584,7 +587,7 @@
           "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
         }
       },
-      "id": "00375fb4-85ed-4eec-abda-4a4ab20a650d",
+      "id": "767f9987-79ec-4d8f-b692-e25af013bfaf",
       "name": "IN · Simpan ke DB",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -600,7 +603,7 @@
         "height": 220,
         "color": 5
       },
-      "id": "4e53b62a-540d-4848-ae4a-ea953846e26d",
+      "id": "4faf637e-8fd4-4796-a6ad-db74883c2216",
       "name": "AN · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -620,7 +623,7 @@
           ]
         }
       },
-      "id": "cea4c3a4-fbe0-4ee6-ab72-c90821785b8f",
+      "id": "ea77a48c-66f5-41b0-9f14-f071897111ee",
       "name": "AN · Tiap jam",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -635,7 +638,7 @@
         "query": "SELECT * FROM trendpilot.tp_compute_trends('24 hours', 50);",
         "options": {}
       },
-      "id": "ac69332d-fa80-4e02-b3b0-ba5f59878a1f",
+      "id": "45f4432d-7010-439a-8200-2c725473c792",
       "name": "AN · Hitung skor tren",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -655,7 +658,7 @@
           ]
         }
       },
-      "id": "c069cf92-8fab-49d1-a9f9-44c325edc257",
+      "id": "ec9f7127-6a38-48e5-9171-a063ba284666",
       "name": "AN · Harian 03:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -670,7 +673,7 @@
         "query": "SELECT * FROM trendpilot.tp_cleanup();",
         "options": {}
       },
-      "id": "74c9eecf-088a-4484-b86c-13ee9f77ae2b",
+      "id": "73b416ad-6d4c-464d-bf9d-6e5057d2d93a",
       "name": "AN · Bersihkan data lama",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -686,7 +689,7 @@
         "height": 200,
         "color": 6
       },
-      "id": "62f12e65-dd5e-457b-a8ac-3d0994e701d9",
+      "id": "1610857c-e472-48f3-844f-215135a62c29",
       "name": "API · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -704,7 +707,7 @@
         "responseData": "allEntries",
         "options": {}
       },
-      "id": "230733cc-0123-4919-872b-7d9d4cf0b71e",
+      "id": "91652b24-19ac-4147-b9c9-9ab7519dddad",
       "name": "API · Webhook trends",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -712,7 +715,7 @@
         0,
         3720
       ],
-      "webhookId": "845657fa-e0db-4f37-853d-7411071576f5"
+      "webhookId": "3aff8a18-f053-4085-a60d-c471f5951216"
     },
     {
       "parameters": {
@@ -722,7 +725,7 @@
           "queryReplacement": "={{ [ String($json.query.platform || '').toLowerCase(), Math.min(Number($json.query.limit) || 20, 200) ] }}"
         }
       },
-      "id": "986f15b2-0511-4fca-912e-61245a793a92",
+      "id": "72726f0d-0173-46f5-bfbc-63546da09cb2",
       "name": "API · Ambil tren terbaru",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -733,12 +736,12 @@
     },
     {
       "parameters": {
-        "content": "## [AU] Auth\n**Login 2 langkah** untuk dashboard.\n\n1. `POST /webhook/trendpilot/auth/login` `{username, password}` → cek password di Postgres, buat OTP 6 digit, kirim ke email user (atau `otp_email` = email admin/user lain).\n2. `POST /webhook/trendpilot/auth/verify` `{challenge_id, code}` → token sesi.\n\nKode OTP **tidak pernah** dikirim balik di respons webhook.\nCredential **TrendPilot SMTP** di node *Kirim OTP*.",
+        "content": "## [AU] Auth\n**Login 2 langkah** untuk dashboard.\n\n1. `POST /webhook/trendpilot/auth/login` `{username, password}` → cek password di Postgres, buat OTP 6 digit, kirim ke email user (atau `otp_email` = email admin/user lain).\n2. `POST /webhook/trendpilot/auth/verify` `{challenge_id, code}` → token sesi.\n\nKode OTP **tidak pernah** dikirim balik di respons webhook.\nNode *Kirim OTP* = **Gmail** (credential Gmail OAuth2). Email terkirim dari akun Gmail yang terhubung.",
         "width": 560,
         "height": 300,
         "color": 1
       },
-      "id": "1f93861a-470f-4d86-8e5c-8b1cf9ec7872",
+      "id": "aa18a979-bdd3-4efb-8de8-28a01d5642c3",
       "name": "AU · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -756,7 +759,7 @@
           "allowedOrigins": "*"
         }
       },
-      "id": "f07833e0-7e6b-4664-82b5-df253712b5ba",
+      "id": "c138bf01-3c77-4e31-a28d-51f313c67200",
       "name": "AU · Webhook login",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -764,7 +767,7 @@
         0,
         4380
       ],
-      "webhookId": "2c123169-65dc-4b26-91e5-24d7623a2788"
+      "webhookId": "f52bb5a9-a45b-4ef8-8e51-d21e1408341e"
     },
     {
       "parameters": {
@@ -774,7 +777,7 @@
           "queryReplacement": "={{ [ String($json.body.username || ''), String($json.body.password || ''), String($json.headers['x-forwarded-for'] || $json.headers['x-real-ip'] || '').split(',')[0].trim() ] }}"
         }
       },
-      "id": "72387dee-115e-4979-b58e-45eb090edf78",
+      "id": "cbbf5a5b-f014-4924-8bfe-04bbe1a59ede",
       "name": "AU · Cek password & buat OTP",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -793,7 +796,7 @@
           },
           "conditions": [
             {
-              "id": "692fc0a8-d45f-45d3-a011-85b207ec34c9",
+              "id": "3111ac8a-5b22-43ae-b98a-ef040532cc18",
               "leftValue": "={{ $json.r.ok }}",
               "rightValue": "",
               "operator": {
@@ -807,7 +810,7 @@
         },
         "options": {}
       },
-      "id": "b66e0270-21b5-447d-819d-8c4daade5c79",
+      "id": "8a74027a-22d7-4a22-942d-f2006228b1f3",
       "name": "AU · OTP dibuat?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
@@ -818,18 +821,18 @@
     },
     {
       "parameters": {
-        "fromEmail": "={{ $json.r.mail_from }}",
-        "toEmail": "={{ $json.r.otp_email }}",
+        "sendTo": "={{ $json.r.otp_email }}",
         "subject": "=Kode verifikasi login {{ $json.r.app_name }}",
-        "emailFormat": "html",
-        "html": "=<div style=\"font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px\"><h2 style=\"margin:0 0 8px;color:#0f766e\">{{ $json.r.app_name }}</h2><p>Halo <b>{{ $json.r.full_name }}</b>,</p><p>Kode verifikasi login untuk akun <b>{{ $json.r.username }}</b>:</p><p style=\"font-size:32px;letter-spacing:8px;font-weight:bold;text-align:center;background:#f0fdfa;padding:16px;border-radius:8px\">{{ $json.r.otp_code }}</p><p>Kode berlaku {{ $json.r.expires_minutes }} menit. Jangan bagikan kode ini kepada siapa pun.</p><p style=\"color:#6b7280;font-size:12px\">Jika Anda tidak mencoba login, abaikan email ini dan segera ganti password.</p></div>",
+        "emailType": "html",
+        "message": "=<div style=\"font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px\"><h2 style=\"margin:0 0 8px;color:#0f766e\">{{ $json.r.app_name }}</h2><p>Halo <b>{{ $json.r.full_name }}</b>,</p><p>Kode verifikasi login untuk akun <b>{{ $json.r.username }}</b>:</p><p style=\"font-size:32px;letter-spacing:8px;font-weight:bold;text-align:center;background:#f0fdfa;padding:16px;border-radius:8px\">{{ $json.r.otp_code }}</p><p>Kode berlaku {{ $json.r.expires_minutes }} menit. Jangan bagikan kode ini kepada siapa pun.</p><p style=\"color:#6b7280;font-size:12px\">Jika Anda tidak mencoba login, abaikan email ini dan segera ganti password.</p></div>",
         "options": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "senderName": "={{ $json.r.app_name }}"
         }
       },
-      "id": "327077bb-4a42-4e0b-a4f0-54caea87b5b2",
+      "id": "5c91499e-31f7-42bf-b077-e9316c260db9",
       "name": "AU · Kirim OTP",
-      "type": "n8n-nodes-base.emailSend",
+      "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
         660,
@@ -843,7 +846,7 @@
         "responseBody": "={{ { ok: true, challenge_id: $('AU · Cek password & buat OTP').item.json.r.challenge_id, sent_to: $('AU · Cek password & buat OTP').item.json.r.sent_to, expires_minutes: $('AU · Cek password & buat OTP').item.json.r.expires_minutes } }}",
         "options": {}
       },
-      "id": "18aa486b-2f91-4599-a88c-e5fe8f1f32f6",
+      "id": "ec559931-0fc8-4531-85c9-b3ca3375650d",
       "name": "AU · Respon OTP terkirim",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -858,7 +861,7 @@
         "responseBody": "={{ { ok: false, error: 'Gagal mengirim email OTP. Hubungi admin.' } }}",
         "options": {}
       },
-      "id": "be45c942-e2d0-40c4-9d2b-0a327e550c21",
+      "id": "9058957a-ff5b-455d-aa6b-c8065b0bda84",
       "name": "AU · Respon email gagal",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -873,7 +876,7 @@
         "responseBody": "={{ { ok: false, error: $json.r.error } }}",
         "options": {}
       },
-      "id": "d40faf30-7137-4483-9f94-ad8694d3d7ef",
+      "id": "bb813c25-29fa-40d2-a82b-9963a786b780",
       "name": "AU · Respon login gagal",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -891,7 +894,7 @@
           "allowedOrigins": "*"
         }
       },
-      "id": "f0e491e7-3224-4440-9522-05a7365fe967",
+      "id": "96d01ae1-f9c6-464c-9260-05181ce9d962",
       "name": "AU · Webhook verify",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -899,7 +902,7 @@
         0,
         4660
       ],
-      "webhookId": "53015eba-eb26-489c-b5a5-f5d6a7c6e23e"
+      "webhookId": "93f4ae43-1574-4bf3-88c7-300fb079dca1"
     },
     {
       "parameters": {
@@ -909,7 +912,7 @@
           "queryReplacement": "={{ [ String($json.body.challenge_id || ''), String($json.body.code || ''), String($json.headers['x-forwarded-for'] || $json.headers['x-real-ip'] || '').split(',')[0].trim(), String($json.headers['user-agent'] || '') ] }}"
         }
       },
-      "id": "aacf0439-e06a-4522-a9c3-5c8a8bffb6b0",
+      "id": "07b41911-f0e3-457b-b59b-c2d0557caa81",
       "name": "AU · Verifikasi OTP",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -924,7 +927,7 @@
         "responseBody": "={{ $json.r }}",
         "options": {}
       },
-      "id": "c5092337-9ab8-45df-a942-e6e59416ac1a",
+      "id": "47db0c2d-2a11-4e8b-a55e-dac6bc2349dc",
       "name": "AU · Respon verify",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -940,7 +943,7 @@
         "height": 220,
         "color": 4
       },
-      "id": "a7338b77-1780-47c4-b7f8-d88118570896",
+      "id": "dc367fac-90e1-4806-afe2-881f5b838881",
       "name": "ADM · Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -958,7 +961,7 @@
           "allowedOrigins": "*"
         }
       },
-      "id": "9f021358-8a12-4481-ad0e-6e537b5f06fe",
+      "id": "5c7c6bee-9967-487b-8f06-cfbf25c64d0c",
       "name": "ADM · Webhook admin",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -966,7 +969,7 @@
         0,
         5220
       ],
-      "webhookId": "e266f50a-4b5a-4670-9e43-ab94afc338f2"
+      "webhookId": "09cc10d7-c58c-45ac-800e-b4ae335fe3a4"
     },
     {
       "parameters": {
@@ -976,7 +979,7 @@
           "queryReplacement": "={{ [ String($json.headers.authorization || '').replace(/^Bearer\\s+/i, ''), String($json.body.action || ''), JSON.stringify($json.body.payload || {}), String($json.headers['x-forwarded-for'] || $json.headers['x-real-ip'] || '').split(',')[0].trim() ] }}"
         }
       },
-      "id": "59022660-533b-4b4c-ac38-842037ad9925",
+      "id": "3cb00e57-7b87-43a1-b240-4728c4173ff7",
       "name": "ADM · Jalankan aksi",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -991,7 +994,7 @@
         "responseBody": "={{ $json.r }}",
         "options": {}
       },
-      "id": "535bfd24-8637-4748-ab73-0cfef08cfc82",
+      "id": "bb737868-397c-4516-917f-4c5613503ac4",
       "name": "ADM · Respon admin",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,

@@ -1,5 +1,5 @@
 -- =====================================================================
--- TrendPilot — schema Postgres (Milestone 1: Collect + Analyze)
+-- TrendPilot v1.2 — schema Postgres (Milestone 1: Collect + Analyze)
 -- Jalankan sekali:  psql "$DATABASE_URL" -f db/schema.sql
 -- Aman dijalankan ulang (idempotent).
 -- Butuh PostgreSQL 13+ (gen_random_uuid bawaan).

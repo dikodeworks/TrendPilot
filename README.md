@@ -1,5 +1,7 @@
 # TrendPilot
 
+**Versi: v1.2** · riwayat perubahan di [CHANGELOG.md](CHANGELOG.md)
+
 Aplikasi DikodeWorks untuk **analisis tren media sosial** (hashtag & konten viral), **saran konten berbasis AI**, dan **penjadwalan posting multi-platform** — TikTok, Instagram, YouTube, Facebook, X, Threads.
 
 - **Backend:** n8n (self-host di Dokploy)
@@ -21,6 +23,8 @@ Aplikasi DikodeWorks untuk **analisis tren media sosial** (hashtag & konten vira
 ## Struktur
 
 ```
+VERSION             nomor versi aktif (sumber tunggal)
+CHANGELOG.md        riwayat perubahan per versi
 db/
   schema.sql        tabel, fungsi tp_ingest / tp_compute_trends / tp_cleanup, view v_trends_latest
   seed.sql          contoh watchlist + config platform
@@ -68,7 +72,7 @@ Semua blok berada dalam satu workflow, tetapi setiap trigger tetap berjalan seba
    | Meta Graph Token | Query Auth | name `access_token`, value = long-lived token akun IG Professional |
    | Threads Token | Query Auth | name `access_token`, value = long-lived Threads token |
    | TrendPilot API Key | Header Auth | name `X-API-Key`, value = secret acak |
-   | TrendPilot SMTP | SMTP | server email pengirim OTP (alamat pengirim diatur di `app_settings.mail_from`) |
+   | TrendPilot Gmail | Gmail OAuth2 | akun Gmail pengirim kode OTP (mis. akun gateway DikodeWorks) |
 
 3. **Import workflow**: n8n → *Import from File* → `workflows/TrendPilot.json`.
 4. **Pasang credential** di setiap node Postgres, HTTP Request, dan Webhook (file JSON sengaja tidak membawa ID credential). Nama node diberi awalan blok (`YT ·`, `IG ·`, …) supaya mudah dicari.
