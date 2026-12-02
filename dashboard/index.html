@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>TrendPilot Admin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M7 21l6-6 4 4 8-9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script src="config.js"></script>
+<style>
+:root{
+  --bg:#f4f6f8; --panel:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brand:#0f766e; --brand-ink:#fff; --brand-soft:#ccfbf1; --danger:#b91c1c; --danger-soft:#fee2e2;
+  --warn:#a16207; --warn-soft:#fef3c7; --ok:#15803d; --ok-soft:#dcfce7; --side:#0b1f1e;
+  --radius:10px; --shadow:0 1px 2px rgba(15,23,42,.06),0 4px 16px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--brand)}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+/* ---------- auth ---------- */
+.auth{min-height:100%;display:grid;place-items:center;padding:24px;background:radial-gradient(1200px 600px at 20% -10%,#99f6e4 0,transparent 60%),radial-gradient(900px 500px at 110% 110%,#a5f3fc 0,transparent 55%),var(--bg)}
+.auth-card{width:100%;max-width:400px;background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:32px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:6px}
+.logo svg{flex:none}
+.auth h1{font-size:20px;margin:18px 0 4px}
+.auth p.sub{color:var(--muted);margin:0 0 20px}
+.otp-input{letter-spacing:12px;font-size:28px;text-align:center;font-weight:700;padding:12px!important}
+.auth .links{display:flex;justify-content:space-between;margin-top:14px;font-size:13px}
+.linkbtn{background:none;border:0;color:var(--brand);cursor:pointer;padding:0}
+.linkbtn:disabled{color:var(--muted);cursor:default}
+
+/* ---------- form ---------- */
+label{display:block;font-weight:600;font-size:13px;margin:12px 0 6px}
+label .hint{font-weight:400;color:var(--muted)}
+input[type=text],input[type=password],input[type=email],input[type=number],select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;outline:none;transition:border .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+textarea{min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.check{display:flex;align-items:center;gap:8px;font-weight:400;margin:6px 0}
+.check input{width:16px;height:16px;accent-color:var(--brand)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{background:#f8fafc}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--danger);border-color:#fecaca}
+.btn.sm{padding:4px 10px;font-size:12.5px}
+.btn.block{width:100%;justify-content:center;padding:11px}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.alert{padding:10px 12px;border-radius:8px;margin:12px 0;font-size:13px}
+.alert.err{background:var(--danger-soft);color:var(--danger)}
+.alert.info{background:var(--brand-soft);color:#115e59}
+.alert.warn{background:var(--warn-soft);color:var(--warn)}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100%}
+.side{background:var(--side);color:#cbd5e1;padding:18px 12px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.side .logo{color:#fff;padding:0 8px 16px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:10px}
+.nav{display:flex;flex-direction:column;gap:2px;overflow:auto}
+.nav .grp{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin:14px 10px 4px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:#cbd5e1;text-decoration:none}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a.active{background:var(--brand);color:#fff}
+.nav svg{width:18px;height:18px;flex:none;opacity:.9}
+.side .me{margin-top:auto;padding:12px 10px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
+.side .me b{color:#fff;display:block}
+.main{min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 28px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top h2{margin:0;font-size:18px}
+.top .crumb{color:var(--muted);font-size:12.5px}
+.content{padding:24px 28px 60px}
+.menu-btn{display:none}
+
+/* ---------- components ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.card .hd h3{margin:0;font-size:14.5px}
+.card .bd{padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi{padding:16px}
+.kpi .l{color:var(--muted);font-size:12.5px}
+.kpi .v{font-size:26px;font-weight:700;margin-top:4px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.toolbar .grow{flex:1}
+.toolbar input,.toolbar select{width:auto;min-width:180px}
+.tbl-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:#f8fafc;position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.act{white-space:nowrap;text-align:right}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;background:#f1f5f9;font-size:12px;margin:0 4px 4px 0;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.bad{background:var(--danger-soft);color:var(--danger)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.brand{background:var(--brand-soft);color:#115e59}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.rank{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#f1f5f9;font-weight:700;font-size:12px}
+.toplist{list-style:none;margin:0;padding:0}
+.toplist li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.toplist li:last-child{border:0}
+.toplist .t{flex:1;font-weight:600}
+.matrix td,.matrix th{text-align:center}
+.matrix td:first-child,.matrix th:first-child{text-align:left}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:6px}
+.dot.on{background:#22c55e}
+
+/* ---------- modal & toast ---------- */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:20px;z-index:50}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:calc(100vh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal .hd{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal .hd h3{margin:0;font-size:16px}
+.modal .bd{padding:4px 20px 16px;overflow:auto}
+.modal .ft{padding:14px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.x{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:var(--muted)}
+.toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:#0f172a;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:var(--shadow);max-width:360px;font-size:13.5px}
+.toast.err{background:var(--danger)}
+.spinner{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;inset:0 auto 0 0;width:250px;z-index:40;transform:translateX(-100%);transition:transform .2s}
+  .side.open{transform:none}
+  .menu-btn{display:inline-flex}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .content,.top{padding-left:16px;padding-right:16px}
+  .grid2{grid-template-columns:1fr}
+  #ws-label{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="v-login" class="auth hidden">
+  <div class="auth-card">
+    <div class="logo"><svg width="28" height="28" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M7 21l6-6 4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="app-name">TrendPilot</span></div>
+
+    <form id="f-login" autocomplete="on">
+      <h1>Masuk ke dashboard</h1>
+      <p class="sub">Gunakan username dan password Anda.</p>
+      <div id="login-err" class="alert err hidden"></div>
+      <label for="l-user">Username</label>
+      <input id="l-user" type="text" autocomplete="username" required autofocus>
+      <label for="l-pass">Password</label>
+      <input id="l-pass" type="password" autocomplete="current-password" required>
+      <div style="height:18px"></div>
+      <button class="btn primary block" type="submit">Lanjut</button>
+    </form>
+
+    <form id="f-otp" class="hidden" autocomplete="off">
+      <h1>Verifikasi 2 langkah</h1>
+      <p class="sub">Kode 6 digit telah dikirim ke <b id="otp-to"></b>. Berlaku <span id="otp-min">5</span> menit.</p>
+      <div id="otp-err" class="alert err hidden"></div>
+      <label for="o-code">Kode verifikasi</label>
+      <input id="o-code" class="otp-input" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" required>
+      <div style="height:18px"></div>
+      <button class="btn primary block" type="submit">Verifikasi</button>
+      <div class="links">
+        <button type="button" class="linkbtn" id="otp-back">← Ganti akun</button>
+        <button type="button" class="linkbtn" id="otp-resend" disabled>Kirim ulang kode</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="v-app" class="app hidden">
+  <aside class="side" id="side">
+    <div class="logo"><svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#14b8a6"/><path d="M7 21l6-6 4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="app-name">TrendPilot</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="me" id="me"></div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="btn sm menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+        <div><div class="crumb" id="crumb">TrendPilot</div><h2 id="title">Ringkasan</h2></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="muted small" id="ws-label"></span>
+        <button class="btn sm" id="btn-logout">Keluar</button>
+      </div>
+    </header>
+    <div class="content" id="page"></div>
+  </main>
+</section>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+// =====================================================================
+// Utilitas
+// =====================================================================
+const API = (window.TP_CONFIG && window.TP_CONFIG.API_BASE || "").replace(/\/+$/, "");
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtNum = (n, d = 0) => n == null ? "–" : Number(n).toLocaleString("id-ID", { maximumFractionDigits: d });
+const fmtDate = (s) => s ? new Date(s).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "–";
+const ago = (s) => {
+  if (!s) return "belum pernah";
+  const m = Math.round((Date.now() - new Date(s)) / 60000);
+  if (m < 1) return "baru saja"; if (m < 60) return m + " menit lalu";
+  const h = Math.round(m / 60); if (h < 48) return h + " jam lalu";
+  return Math.round(h / 24) + " hari lalu";
+};
+const PLATFORM_LABEL = { youtube: "YouTube", instagram: "Instagram", threads: "Threads", tiktok: "TikTok", x: "X", facebook: "Facebook" };
+const pName = (c) => PLATFORM_LABEL[c] || c;
+
+function toast(msg, isErr = false) {
+  const t = document.createElement("div");
+  t.className = "toast" + (isErr ? " err" : "");
+  t.textContent = msg;
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), isErr ? 6000 : 3500);
+}
+
+const store = {
+  get token() { try { return sessionStorage.getItem("tp_token"); } catch { return null; } },
+  set token(v) { try { v ? sessionStorage.setItem("tp_token", v) : sessionStorage.removeItem("tp_token"); } catch {} },
+};
+
+async function post(path, body, token) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = "Bearer " + token;
+  let res;
+  try {
+    res = await fetch(API + path, { method: "POST", headers, body: JSON.stringify(body) });
+  } catch (e) {
+    return { ok: false, error: "Tidak bisa menghubungi server. Periksa koneksi / API_BASE di config.js." };
+  }
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (!res.ok || !data || typeof data !== "object" || typeof data.ok !== "boolean") {
+    return { ok: false, error: (data && (data.error || data.message)) || `Respons server tidak valid (HTTP ${res.status})` };
+  }
+  return data;
+}
+
+async function api(action, payload = {}) {
+  const r = await post("/admin", { action, payload }, store.token);
+  if (r.auth === false) { store.token = null; state.user = null; showLogin("Sesi berakhir, silakan login ulang."); throw new Error("auth"); }
+  if (r.must_change_password) { location.hash = "#/profil"; }
+  return r;
+}
+
+// =====================================================================
+// State & izin
+// =====================================================================
+const state = { user: null, platforms: [], workspaces: [], roles: [], perms: [] };
+const can = (p) => state.perms.includes(p);
+
+// =====================================================================
+// LOGIN + OTP
+// =====================================================================
+const login = { username: "", password: "", challenge: null, resendTimer: null };
+
+function showLogin(msg) {
+  $("#v-app").classList.add("hidden");
+  $("#v-login").classList.remove("hidden");
+  $("#f-login").classList.remove("hidden");
+  $("#f-otp").classList.add("hidden");
+  $("#l-pass").value = "";
+  setErr("#login-err", msg || "");
+  setTimeout(() => $("#l-user").focus(), 50);
+}
+function setErr(sel, msg) { const el = $(sel); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); }
+const errMsg = (r) => r.error || "Terjadi kesalahan, coba lagi.";
+function busy(btn, on) {
+  if (on) { btn.dataset.label = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span>'; btn.disabled = true; }
+  else { btn.innerHTML = btn.dataset.label || btn.innerHTML; btn.disabled = false; }
+}
+
+async function requestOtp() {
+  const r = await post("/auth/login", { username: login.username, password: login.password });
+  if (!r.ok) return r;
+  login.challenge = r.challenge_id;
+  $("#otp-to").textContent = r.sent_to || "email Anda";
+  $("#otp-min").textContent = r.expires_minutes || 5;
+  startResendTimer();
+  return r;
+}
+
+function startResendTimer() {
+  const b = $("#otp-resend"); let s = 60;
+  clearInterval(login.resendTimer);
+  b.disabled = true; b.textContent = `Kirim ulang (${s})`;
+  login.resendTimer = setInterval(() => {
+    s--; b.textContent = s > 0 ? `Kirim ulang (${s})` : "Kirim ulang kode";
+    if (s <= 0) { clearInterval(login.resendTimer); b.disabled = false; }
+  }, 1000);
+}
+
+$("#f-login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.submitter || $("#f-login button[type=submit]");
+  login.username = $("#l-user").value.trim();
+  login.password = $("#l-pass").value;
+  setErr("#login-err", ""); busy(btn, true);
+  const r = await requestOtp();
+  busy(btn, false);
+  if (!r.ok) return setErr("#login-err", errMsg(r));
+  $("#f-login").classList.add("hidden");
+  $("#f-otp").classList.remove("hidden");
+  $("#o-code").value = ""; setErr("#otp-err", "");
+  $("#o-code").focus();
+});
+
+$("#f-otp").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.submitter || $("#f-otp button[type=submit]");
+  setErr("#otp-err", ""); busy(btn, true);
+  const r = await post("/auth/verify", { challenge_id: login.challenge, code: $("#o-code").value.replace(/\s/g, "") });
+  busy(btn, false);
+  if (!r.ok) {
+    if (r.restart) { login.password = ""; return showLogin(r.error); }
+    setErr("#otp-err", r.error + (r.remaining != null ? ` (sisa ${r.remaining} percobaan)` : ""));
+    $("#o-code").select(); return;
+  }
+  login.password = ""; clearInterval(login.resendTimer);
+  store.token = r.token;
+  enterApp(r.user);
+});
+
+$("#o-code").addEventListener("input", (e) => {
+  e.target.value = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
+  if (e.target.value.length === 6) $("#f-otp").requestSubmit();
+});
+$("#otp-back").addEventListener("click", () => { login.password = ""; clearInterval(login.resendTimer); showLogin(); });
+$("#otp-resend").addEventListener("click", async () => {
+  if (!login.password) return showLogin("Silakan login ulang.");
+  const r = await requestOtp();
+  r.ok ? toast("Kode baru telah dikirim") : setErr("#otp-err", r.error);
+});
+
+$("#btn-logout").addEventListener("click", async () => {
+  try { await api("logout"); } catch {}
+  store.token = null; state.user = null; location.hash = "";
+  showLogin("Anda telah keluar.");
+});
+$("#menu-btn").addEventListener("click", () => $("#side").classList.toggle("open"));
+
+// =====================================================================
+// Navigasi
+// =====================================================================
+const ICON = {
+  home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  log: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-5-5.5"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  building: '<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M8 8h3M8 12h3M8 16h3M3 21h18"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+};
+const PAGES = [
+  { id: "ringkasan", title: "Ringkasan",     icon: "home",     perm: "trends.read",    group: "Tren",  render: pageOverview },
+  { id: "tren",      title: "Tren",          icon: "trend",    perm: "trends.read",    group: "Tren",  render: pageTrends },
+  { id: "watchlist", title: "Watchlist",     icon: "eye",      perm: "watchlist.read", group: "Tren",  render: pageWatchlist },
+  { id: "koleksi",   title: "Log Koleksi",   icon: "log",      perm: "trends.read",    group: "Tren",  render: pageRuns },
+  { id: "pengguna",  title: "Pengguna",      icon: "users",    perm: "users.read",     group: "Administrasi", render: pageUsers },
+  { id: "peran",     title: "Peran & Izin",  icon: "shield",   perm: "users.read",     group: "Administrasi", render: pageRoles },
+  { id: "workspace", title: "Workspace",     icon: "building", perm: "users.read",     group: "Administrasi", render: pageWorkspaces },
+  { id: "platform",  title: "Platform",      icon: "grid",     perm: "trends.read",    group: "Administrasi", render: pagePlatforms },
+  { id: "pengaturan",title: "Pengaturan",    icon: "gear",     perm: "settings.manage",group: "Administrasi", render: pageSettings },
+  { id: "audit",     title: "Audit Log",     icon: "list",     perm: "audit.read",     group: "Administrasi", render: pageAudit },
+  { id: "profil",    title: "Profil Saya",   icon: "user",     perm: null,             group: "Akun",  render: pageProfile },
+];
+const allowedPages = () => PAGES.filter(p => !p.perm || can(p.perm));
+
+function renderNav() {
+  let html = "", g = "";
+  for (const p of allowedPages()) {
+    if (p.group !== g) { g = p.group; html += `<div class="grp">${esc(g)}</div>`; }
+    html += `<a href="#/${p.id}" data-id="${p.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[p.icon]}</svg>${esc(p.title)}</a>`;
+  }
+  $("#nav").innerHTML = html;
+  const u = state.user;
+  $("#me").innerHTML = `<b>${esc(u.full_name || u.username)}</b><span class="muted">@${esc(u.username)}</span><div style="margin-top:6px">${u.roles.map(r => `<span class="chip brand">${esc(r)}</span>`).join("")}</div>`;
+  $("#ws-label").textContent = u.workspace_name ? "Workspace: " + u.workspace_name : (can("scope.all") ? "Semua workspace" : "");
+}
+
+async function route() {
+  if (!state.user) return;
+  let id = (location.hash.match(/^#\/([\w-]+)/) || [])[1];
+  if (state.user.must_change_password) id = "profil";
+  const page = allowedPages().find(p => p.id === id) || allowedPages()[0];
+  if (!id || id !== page.id) { history.replaceState(null, "", "#/" + page.id); }
+  $$("#nav a").forEach(a => a.classList.toggle("active", a.dataset.id === page.id));
+  $("#title").textContent = page.title;
+  $("#crumb").textContent = page.group;
+  $("#side").classList.remove("open");
+  const el = $("#page");
+  el.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  try { await page.render(el); }
+  catch (e) { if (e.message !== "auth") el.innerHTML = `<div class="alert err">${esc(e.message)}</div>`; }
+}
+window.addEventListener("hashchange", route);
+
+function enterApp(user) {
+  state.user = user; state.perms = user.permissions || [];
+  $("#v-login").classList.add("hidden");
+  $("#v-app").classList.remove("hidden");
+  renderNav(); route();
+}
+
+async function boot() {
+  if (!API || API.includes("domain-anda.com")) {
+    showLogin("API_BASE belum diatur di config.js."); return;
+  }
+  if (!store.token) return showLogin();
+  try {
+    const r = await api("me");
+    if (!r.ok) return showLogin(r.error);
+    document.querySelectorAll(".app-name").forEach(e => e.textContent = r.app_name || "TrendPilot");
+    enterApp(r.user);
+  } catch { /* sudah ditangani */ }
+}
+
+// helper respons
+function must(r) { if (!r.ok) throw new Error(r.error || "Terjadi kesalahan"); return r; }
+async function loadPlatforms() { state.platforms = must(await api("platforms.list")).items; return state.platforms; }
+async function loadWorkspaces() { state.workspaces = can("users.read") ? must(await api("workspaces.list")).items : []; return state.workspaces; }
+const platformOptions = (sel, withAll) =>
+  (withAll ? `<option value="">Semua platform</option>` : "") +
+  state.platforms.map(p => `<option value="${esc(p.code)}" ${p.code === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+
+// =====================================================================
+// Modal
+// =====================================================================
+function modal({ title, body, submitLabel = "Simpan", danger = false, onSubmit, wide = false }) {
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.innerHTML = `<form class="modal" style="${wide ? "max-width:760px" : ""}" novalidate>
+    <div class="hd"><h3>${esc(title)}</h3><button type="button" class="x" aria-label="Tutup">×</button></div>
+    <div class="bd"><div class="alert err hidden" data-err></div>${body}</div>
+    <div class="ft"><button type="button" class="btn" data-cancel>Batal</button>
+    ${onSubmit ? `<button type="submit" class="btn ${danger ? "danger" : "primary"}">${esc(submitLabel)}</button>` : ""}</div></form>`;
+  document.body.appendChild(ov);
+  const form = $("form", ov);
+  const close = () => ov.remove();
+  $(".x", ov).onclick = close; $("[data-cancel]", ov).onclick = close;
+  ov.addEventListener("mousedown", e => { if (e.target === ov) close(); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("button[type=submit]", form);
+    const errEl = $("[data-err]", form);
+    errEl.classList.add("hidden"); busy(btn, true);
+    try {
+      const r = await onSubmit(form);
+      if (r && r.ok === false) throw new Error(r.error);
+      close();
+    } catch (err) {
+      if (err.message !== "auth") { errEl.textContent = err.message; errEl.classList.remove("hidden"); }
+    } finally { if (document.body.contains(btn)) busy(btn, false); }
+  });
+  setTimeout(() => { const f = $("input:not([type=hidden]):not([disabled]),select,textarea", form); f && f.focus(); }, 30);
+  return form;
+}
+const val = (form, name) => form.elements[name] ? form.elements[name].value : undefined;
+const checked = (form, name) => form.elements[name] ? form.elements[name].checked : undefined;
+const confirmBox = (title, text, label, fn) =>
+  modal({ title, body: `<p>${text}</p>`, submitLabel: label, danger: true, onSubmit: fn });
+
+// =====================================================================
+// HALAMAN: Ringkasan
+// =====================================================================
+async function pageOverview(el) {
+  const r = must(await api("overview"));
+  const c = r.counts || {};
+  const byP = {};
+  (r.top || []).forEach(t => (byP[t.platform] = byP[t.platform] || []).push(t));
+  el.innerHTML = `
+    <div class="kpis">
+      <div class="card kpi"><div class="l">Konten terlihat 24 jam</div><div class="v">${fmtNum(c.items_24h)}</div></div>
+      <div class="card kpi"><div class="l">Run koleksi 24 jam</div><div class="v">${fmtNum(c.runs_24h)}</div></div>
+      <div class="card kpi"><div class="l">Watchlist aktif</div><div class="v">${fmtNum(c.watchlist)}</div></div>
+      <div class="card kpi"><div class="l">Pengguna aktif</div><div class="v">${fmtNum(c.users)}</div></div>
+    </div>
+    <div class="card" style="margin-bottom:18px">
+      <div class="hd"><h3>Status platform</h3><span class="muted small">Skor tren terakhir: ${esc(r.trends_at ? ago(r.trends_at) : "belum ada")}</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Platform</th><th>Jalur data</th><th class="num">Konten (total)</th><th class="num">Konten 24 jam</th><th>Koleksi terakhir</th></tr></thead>
+        <tbody>${r.platforms.map(p => `<tr>
+          <td><span class="dot ${p.enabled ? "on" : ""}"></span><b>${esc(p.name)}</b>${p.enabled ? "" : ' <span class="chip">nonaktif</span>'}</td>
+          <td>${p.collector === "api" ? '<span class="chip ok">API otomatis</span>' : '<span class="chip warn">Ingest webhook</span>'}</td>
+          <td class="num">${fmtNum(p.items_total)}</td><td class="num">${fmtNum(p.items_24h)}</td>
+          <td>${esc(ago(p.last_run))}</td></tr>`).join("")}</tbody></table></div>
+    </div>
+    <h3 style="margin:0 0 12px;font-size:15px">Top 5 tren per platform</h3>
+    ${Object.keys(byP).length ? `<div class="cols">${Object.entries(byP).map(([pl, items]) => `
+      <div class="card"><div class="hd"><h3>${esc(pName(pl))}</h3><a href="#/tren" class="small">Lihat semua</a></div>
+      <div class="bd"><ul class="toplist">${items.map(t => `<li><span class="rank">${t.rank}</span><span class="t">#${esc(t.term)}</span>
+        <span class="muted small">${fmtNum(t.posts_24h)} post · skor ${fmtNum(t.score, 2)}</span></li>`).join("")}</ul></div></div>`).join("")}</div>`
+      : `<div class="card"><div class="empty">Belum ada skor tren. Jalankan blok Collect lalu Analyze di n8n.</div></div>`}`;
+}
+
+// =====================================================================
+// HALAMAN: Tren
+// =====================================================================
+async function pageTrends(el) {
+  await loadPlatforms();
+  el.innerHTML = `<div class="toolbar">
+      <select id="t-pl">${platformOptions("", true)}</select>
+      <input id="t-q" type="text" placeholder="Cari hashtag…">
+      <span class="grow"></span><span class="muted small" id="t-at"></span></div>
+    <div class="card"><div class="tbl-wrap" id="t-tbl"></div></div>`;
+  const load = async () => {
+    const r = must(await api("trends.list", { platform: $("#t-pl").value, q: $("#t-q").value.trim(), limit: 300 }));
+    $("#t-at").textContent = r.items[0] ? "Dihitung " + ago(r.items[0].computed_at) : "";
+    $("#t-tbl").innerHTML = r.items.length ? `<table><thead><tr><th>#</th><th>Platform</th><th>Hashtag / term</th>
+      <th class="num">Skor</th><th class="num">Post 24j</th><th class="num">Sebelumnya</th><th class="num">Growth</th>
+      <th class="num">Engagement</th><th class="num">Velocity</th><th>Contoh</th></tr></thead><tbody>
+      ${r.items.map(t => `<tr><td><span class="rank">${t.rank}</span></td><td>${esc(pName(t.platform))}</td><td><b>#${esc(t.term)}</b></td>
+        <td class="num">${fmtNum(t.score, 2)}</td><td class="num">${fmtNum(t.posts_24h)}</td><td class="num">${fmtNum(t.posts_prev_24h)}</td>
+        <td class="num"><span class="chip ${t.growth > 0 ? "ok" : t.growth < 0 ? "bad" : ""}">${t.growth > 0 ? "+" : ""}${fmtNum(t.growth * 100)}%</span></td>
+        <td class="num">${fmtNum(t.engagement_24h)}</td><td class="num">${fmtNum(t.velocity_24h)}</td>
+        <td class="small">${(t.sample_urls || []).filter(u => /^https?:\/\//.test(u)).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${i + 1}</a>`).join(" · ") || "–"}</td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">Tidak ada data tren.</div>`;
+  };
+  $("#t-pl").onchange = load;
+  let deb; $("#t-q").oninput = () => { clearTimeout(deb); deb = setTimeout(load, 300); };
+  await load();
+}
+
+// =====================================================================
+// HALAMAN: Log koleksi
+// =====================================================================
+async function pageRuns(el) {
+  const r = must(await api("runs.list", { limit: 200 }));
+  el.innerHTML = `<div class="card"><div class="tbl-wrap">${r.items.length ? `<table><thead><tr><th>Waktu</th><th>Platform</th><th>Sumber</th>
+    <th class="num">Item masuk</th><th class="num">Item baru</th></tr></thead><tbody>
+    ${r.items.map(x => `<tr><td>${esc(fmtDate(x.ran_at))}</td><td>${esc(pName(x.platform))}</td><td class="mono">${esc(x.source)}</td>
+      <td class="num">${fmtNum(x.items_in)}</td><td class="num">${fmtNum(x.items_new)}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">Belum ada run koleksi.</div>`}</div></div>`;
+}
+
+// =====================================================================
+// HALAMAN: Watchlist
+// =====================================================================
+async function pageWatchlist(el) {
+  await Promise.all([loadPlatforms(), can("scope.all") ? loadWorkspaces() : null]);
+  const w = can("watchlist.write");
+  el.innerHTML = `<div class="toolbar"><select id="w-pl">${platformOptions("", true)}</select><span class="grow"></span>
+    ${w ? `<button class="btn primary" id="w-add">+ Tambah</button>` : ""}</div>
+    <div class="alert info small">Instagram hanya menerima <b>hashtag</b> (maks. 30 hashtag unik / 7 hari). YouTube & Threads memakai <b>keyword</b>.
+    TikTok, X, Facebook diisi lewat webhook ingest.</div>
+    <div class="card"><div class="tbl-wrap" id="w-tbl"></div></div>`;
+  let items = [];
+  const load = async () => {
+    items = must(await api("watchlist.list", { platform: $("#w-pl").value })).items;
+    $("#w-tbl").innerHTML = items.length ? `<table><thead><tr><th>Platform</th><th>Term</th><th>Tipe</th><th>Region</th>
+      <th>Workspace</th><th>Status</th><th>Terakhir dikoleksi</th>${w ? "<th></th>" : ""}</tr></thead><tbody>
+      ${items.map(x => {
+        const own = can("scope.all") || x.workspace_id === state.user.workspace_id;
+        return `<tr><td>${esc(pName(x.platform))}</td><td><b>${x.term_type === "hashtag" ? "#" : ""}${esc(x.term)}</b></td>
+        <td>${esc(x.term_type)}</td><td>${esc(x.region)}</td><td>${esc(x.workspace_name)}</td>
+        <td>${x.active ? '<span class="chip ok">aktif</span>' : '<span class="chip">nonaktif</span>'}</td>
+        <td class="small">${esc(ago(x.last_collected_at))}</td>
+        ${w ? `<td class="act">${own ? `<button class="btn sm" data-edit="${x.id}">Ubah</button> <button class="btn sm danger" data-del="${x.id}">Hapus</button>` : '<span class="muted small">global</span>'}</td>` : ""}</tr>`;
+      }).join("")}</tbody></table>` : `<div class="empty">Watchlist kosong.</div>`;
+  };
+  const form = (x = {}) => modal({
+    title: x.id ? "Ubah watchlist" : "Tambah watchlist",
+    body: `<div class="grid2"><div><label>Platform</label><select name="platform">${platformOptions(x.platform || "youtube")}</select></div>
+      <div><label>Tipe</label><select name="term_type"><option value="keyword">keyword</option><option value="hashtag" ${x.term_type === "hashtag" ? "selected" : ""}>hashtag</option></select></div></div>
+      <label>Term <span class="hint">(tanpa #, otomatis huruf kecil)</span></label><input type="text" name="term" value="${esc(x.term || "")}" required>
+      <div class="grid2"><div><label>Region</label><input type="text" name="region" value="${esc(x.region || "ID")}" maxlength="2"></div>
+      ${can("scope.all") ? `<div><label>Workspace</label><select name="workspace_id"><option value="">Global (DikodeWorks)</option>
+        ${state.workspaces.map(s => `<option value="${esc(s.id)}" ${s.id === x.workspace_id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>` : ""}</div>
+      <label class="check"><input type="checkbox" name="active" ${x.active === false ? "" : "checked"}> Aktif</label>`,
+    onSubmit: async (f) => {
+      const p = { id: x.id, platform: val(f, "platform"), term_type: val(f, "term_type"), term: val(f, "term"), region: val(f, "region"), active: checked(f, "active") };
+      if (can("scope.all")) p.workspace_id = val(f, "workspace_id");
+      if (!p.term.trim()) throw new Error("Term wajib diisi");
+      must(await api("watchlist.save", p)); toast("Watchlist disimpan"); await load();
+    },
+  });
+  $("#w-pl").onchange = load;
+  if (w) {
+    $("#w-add").onclick = () => form();
+    $("#w-tbl").onclick = (e) => {
+      const ed = e.target.closest("[data-edit]"), dl = e.target.closest("[data-del]");
+      if (ed) form(items.find(i => i.id == ed.dataset.edit));
+      if (dl) { const x = items.find(i => i.id == dl.dataset.del);
+        confirmBox("Hapus watchlist", `Hapus <b>${esc(x.term)}</b> dari ${esc(pName(x.platform))}?`, "Hapus",
+          async () => { must(await api("watchlist.delete", { id: x.id })); toast("Watchlist dihapus"); await load(); }); }
+    };
+  }
+  await load();
+}
+
+// =====================================================================
+// HALAMAN: Pengguna
+// =====================================================================
+function userStatus(u) {
+  const s = [];
+  s.push(u.active ? '<span class="chip ok">aktif</span>' : '<span class="chip bad">nonaktif</span>');
+  if (u.locked) s.push('<span class="chip bad">terkunci</span>');
+  if (u.must_change_password) s.push('<span class="chip warn">wajib ganti password</span>');
+  return s.join("");
+}
+async function pageUsers(el) {
+  const w = can("users.write");
+  const [ur, rr] = await Promise.all([api("users.list"), api("roles.list"), loadWorkspaces()]);
+  must(ur); must(rr);
+  state.roles = rr.items;
+  let users = ur.items;
+  el.innerHTML = `<div class="toolbar"><input id="u-q" type="text" placeholder="Cari username, nama, email…"><span class="grow"></span>
+    ${w ? `<button class="btn primary" id="u-add">+ Tambah pengguna</button>` : ""}</div>
+    <div class="card"><div class="tbl-wrap" id="u-tbl"></div></div>`;
+  const draw = () => {
+    const q = $("#u-q").value.trim().toLowerCase();
+    const list = users.filter(u => !q || [u.username, u.full_name, u.email].some(v => (v || "").toLowerCase().includes(q)));
+    $("#u-tbl").innerHTML = list.length ? `<table><thead><tr><th>Pengguna</th><th>Email / OTP</th><th>Workspace</th><th>Peran</th><th>Status</th><th>Login terakhir</th>${w ? "<th></th>" : ""}</tr></thead><tbody>
+      ${list.map(u => `<tr><td><b>${esc(u.full_name || u.username)}</b><div class="muted small">@${esc(u.username)}</div></td>
+        <td class="small">${esc(u.email)}${u.otp_email ? `<div class="muted">OTP → ${esc(u.otp_email)}</div>` : ""}</td>
+        <td>${esc(u.workspace_name || (u.permissions.includes("scope.all") ? "Semua" : "–"))}</td>
+        <td>${u.roles.map(r => `<span class="chip brand">${esc(r)}</span>`).join("") || '<span class="muted">–</span>'}</td>
+        <td>${userStatus(u)}</td><td class="small">${esc(u.last_login_at ? ago(u.last_login_at) : "belum pernah")}</td>
+        ${w ? `<td class="act"><button class="btn sm" data-edit="${u.id}">Ubah</button> <button class="btn sm" data-reset="${u.id}">Reset PW</button>
+          ${u.locked ? `<button class="btn sm" data-unlock="${u.id}">Buka kunci</button>` : ""}</td>` : ""}</tr>`).join("")}
+      </tbody></table>` : `<div class="empty">Tidak ada pengguna.</div>`;
+  };
+  const reload = async () => { users = must(await api("users.list")).items; draw(); };
+  const form = (u = null) => {
+    const isNew = !u; u = u || { roles: [], active: true, workspace_id: state.user.workspace_id };
+    const self = u.id === state.user.id;
+    modal({
+      title: isNew ? "Tambah pengguna" : "Ubah pengguna @" + u.username, wide: true,
+      body: `<div class="grid2">
+        <div><label>Username</label><input type="text" name="username" value="${esc(u.username || "")}" required pattern="[a-z0-9._\\-]{3,40}"></div>
+        <div><label>Nama lengkap</label><input type="text" name="full_name" value="${esc(u.full_name || "")}"></div>
+        <div><label>Email</label><input type="email" name="email" value="${esc(u.email || "")}" required></div>
+        <div><label>Email tujuan OTP <span class="hint">(opsional)</span></label><input type="email" name="otp_email" value="${esc(u.otp_email || "")}" placeholder="kosong = email pengguna"></div>
+        ${can("scope.all") ? `<div><label>Workspace</label><select name="workspace_id"><option value="">— Tanpa workspace (tim DikodeWorks) —</option>
+          ${state.workspaces.map(s => `<option value="${esc(s.id)}" ${s.id === u.workspace_id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>` : ""}
+        ${isNew ? `<div><label>Password awal <span class="hint">(min. 8, huruf + angka)</span></label><input type="text" name="password" required autocomplete="new-password"></div>` : ""}
+        </div>
+        <p class="muted small" style="margin:6px 0 0">Kode 2FA dikirim ke <b>email tujuan OTP</b> bila diisi — misalnya email admin untuk akun bersama — selain itu ke email pengguna.</p>
+        <label>Peran ${self ? '<span class="hint">(tidak bisa mengubah peran sendiri)</span>' : ""}</label>
+        <div>${state.roles.map(r => `<label class="check"><input type="checkbox" name="role" value="${esc(r.code)}" ${u.roles.includes(r.code) ? "checked" : ""} ${(!r.assignable || self) ? "disabled" : ""}>
+          <span><b>${esc(r.name)}</b> <span class="muted small">— ${esc(r.description || r.permissions.join(", "))}</span></span></label>`).join("")}</div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" name="active" ${u.active ? "checked" : ""} ${self ? "disabled" : ""}> Akun aktif</label>
+        ${isNew ? '<p class="muted small">Pengguna wajib mengganti password saat login pertama.</p>' : ""}`,
+      onSubmit: async (f) => {
+        const p = { username: val(f, "username").trim().toLowerCase(), full_name: val(f, "full_name"), email: val(f, "email"), otp_email: val(f, "otp_email") };
+        if (!isNew) p.id = u.id;
+        if (!self) { p.roles = $$("input[name=role]:checked", f).map(i => i.value); p.active = checked(f, "active"); }
+        if (can("scope.all")) p.workspace_id = val(f, "workspace_id");
+        if (isNew) p.password = val(f, "password");
+        if (!p.username || !p.email) throw new Error("Username dan email wajib diisi");
+        must(await api("users.save", p)); toast("Pengguna disimpan"); await reload();
+      },
+    });
+  };
+  $("#u-q").oninput = draw;
+  if (w) {
+    $("#u-add").onclick = () => form();
+    $("#u-tbl").onclick = (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      const u = users.find(x => x.id == (b.dataset.edit || b.dataset.reset || b.dataset.unlock));
+      if (b.dataset.edit) form(u);
+      if (b.dataset.reset) modal({ title: "Reset password @" + u.username,
+        body: `<label>Password sementara <span class="hint">(min. 8, huruf + angka)</span></label><input type="text" name="password" required autocomplete="new-password">
+          <p class="muted small">Semua sesi pengguna ini akan diakhiri dan ia wajib mengganti password saat login.</p>`,
+        submitLabel: "Reset", onSubmit: async (f) => { must(await api("users.reset_password", { id: u.id, password: val(f, "password") })); toast("Password direset"); await reload(); } });
+      if (b.dataset.unlock) api("users.unlock", { id: u.id }).then(r => { must(r); toast("Akun dibuka kuncinya"); reload(); }).catch(err => toast(err.message, true));
+    };
+  }
+  draw();
+}
+
+// =====================================================================
+// HALAMAN: Peran & Izin
+// =====================================================================
+async function pageRoles(el) {
+  const m = can("roles.manage");
+  let r = must(await api("roles.list"));
+  const draw = () => {
+    const roles = r.items, perms = r.permissions;
+    el.innerHTML = `<div class="toolbar"><span class="muted">Izin pengguna = gabungan izin semua perannya. Peran sistem tidak bisa diubah.</span><span class="grow"></span>
+      ${m ? `<button class="btn primary" id="r-add">+ Peran baru</button>` : ""}</div>
+      <div class="card" style="margin-bottom:18px"><div class="hd"><h3>Peran</h3></div><div class="tbl-wrap"><table>
+        <thead><tr><th>Peran</th><th>Kode</th><th>Deskripsi</th><th class="num">Pengguna</th>${m ? "<th></th>" : ""}</tr></thead><tbody>
+        ${roles.map(x => `<tr><td><b>${esc(x.name)}</b> ${x.is_system ? '<span class="chip">sistem</span>' : ""}</td><td class="mono">${esc(x.code)}</td>
+          <td class="small">${esc(x.description || "")}</td><td class="num">${fmtNum(x.user_count)}</td>
+          ${m ? `<td class="act">${!x.is_system && x.assignable ? `<button class="btn sm" data-edit="${x.id}">Ubah</button> <button class="btn sm danger" data-del="${x.id}">Hapus</button>` : ""}</td>` : ""}</tr>`).join("")}
+        </tbody></table></div></div>
+      <div class="card"><div class="hd"><h3>Matriks izin</h3></div><div class="tbl-wrap"><table class="matrix">
+        <thead><tr><th>Izin</th>${roles.map(x => `<th>${esc(x.code)}</th>`).join("")}</tr></thead><tbody>
+        ${perms.map(p => `<tr><td><span class="mono">${esc(p.code)}</span><div class="muted small">${esc(p.description)}</div></td>
+          ${roles.map(x => `<td>${x.permissions.includes(p.code) ? '<span class="chip ok">✓</span>' : '<span class="muted">·</span>'}</td>`).join("")}</tr>`).join("")}
+        </tbody></table></div></div>`;
+    if (!m) return;
+    $("#r-add").onclick = () => form();
+    el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => form(roles.find(x => x.id == b.dataset.edit)));
+    el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const x = roles.find(y => y.id == b.dataset.del);
+      confirmBox("Hapus peran", `Hapus peran <b>${esc(x.name)}</b>?`, "Hapus", async () => { must(await api("roles.delete", { id: x.id })); toast("Peran dihapus"); await reload(); }); });
+  };
+  const reload = async () => { r = must(await api("roles.list")); draw(); };
+  const form = (x = null) => modal({
+    title: x ? "Ubah peran " + x.name : "Peran baru", wide: true,
+    body: `<div class="grid2"><div><label>Kode</label><input type="text" name="code" value="${esc(x ? x.code : "")}" ${x ? "disabled" : "required"} placeholder="contoh: analis"></div>
+      <div><label>Nama</label><input type="text" name="name" value="${esc(x ? x.name : "")}" required></div></div>
+      <label>Deskripsi</label><input type="text" name="description" value="${esc(x ? x.description || "" : "")}">
+      <label>Izin <span class="hint">(hanya izin yang Anda miliki yang bisa diberikan)</span></label>
+      ${r.permissions.map(p => `<label class="check"><input type="checkbox" name="perm" value="${esc(p.code)}" ${x && x.permissions.includes(p.code) ? "checked" : ""} ${can(p.code) ? "" : "disabled"}>
+        <span><span class="mono">${esc(p.code)}</span> <span class="muted small">— ${esc(p.description)}</span></span></label>`).join("")}`,
+    onSubmit: async (f) => {
+      const p = { name: val(f, "name"), description: val(f, "description"), permissions: $$("input[name=perm]:checked", f).map(i => i.value) };
+      if (x) p.id = x.id; else p.code = val(f, "code").trim().toLowerCase();
+      must(await api("roles.save", p)); toast("Peran disimpan"); await reload();
+    },
+  });
+  draw();
+}
+
+// =====================================================================
+// HALAMAN: Workspace
+// =====================================================================
+async function pageWorkspaces(el) {
+  const m = can("workspaces.manage");
+  const draw = async () => {
+    const items = await loadWorkspaces();
+    el.innerHTML = `<div class="toolbar"><span class="muted">Workspace = pelanggan TrendPilot. Pengguna & watchlist dibatasi per workspace.</span><span class="grow"></span>
+      ${m ? `<button class="btn primary" id="ws-add">+ Workspace</button>` : ""}</div>
+      <div class="card"><div class="tbl-wrap">${items.length ? `<table><thead><tr><th>Nama</th><th class="num">Pengguna</th><th class="num">Watchlist</th><th>Dibuat</th>${m ? "<th></th>" : ""}</tr></thead><tbody>
+      ${items.map(w => `<tr><td><b>${esc(w.name)}</b><div class="muted small mono">${esc(w.id)}</div></td><td class="num">${fmtNum(w.user_count)}</td>
+        <td class="num">${fmtNum(w.watchlist_count)}</td><td class="small">${esc(fmtDate(w.created_at))}</td>
+        ${m ? `<td class="act"><button class="btn sm" data-edit="${esc(w.id)}">Ubah</button></td>` : ""}</tr>`).join("")}</tbody></table>`
+      : `<div class="empty">Belum ada workspace.</div>`}</div></div>`;
+    if (!m) return;
+    const form = (w = null) => modal({ title: w ? "Ubah workspace" : "Workspace baru",
+      body: `<label>Nama</label><input type="text" name="name" value="${esc(w ? w.name : "")}" required>`,
+      onSubmit: async (f) => { must(await api("workspaces.save", { id: w && w.id, name: val(f, "name") })); toast("Workspace disimpan"); await draw(); } });
+    $("#ws-add").onclick = () => form();
+    el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => form(items.find(x => x.id === b.dataset.edit)));
+  };
+  await draw();
+}
+
+// =====================================================================
+// HALAMAN: Platform
+// =====================================================================
+async function pagePlatforms(el) {
+  const m = can("platforms.manage");
+  const draw = async () => {
+    const items = await loadPlatforms();
+    el.innerHTML = `<div class="toolbar"><span class="muted">Platform dikelola khusus tim DikodeWorks.</span><span class="grow"></span>
+      ${m ? `<button class="btn primary" id="p-add">+ Platform</button>` : ""}</div>
+      <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Platform</th><th>Kode</th><th>Jalur data</th><th>Status</th>${m ? "<th>Config</th><th></th>" : ""}</tr></thead><tbody>
+      ${items.map(p => `<tr><td><b>${esc(p.name)}</b></td><td class="mono">${esc(p.code)}</td>
+        <td>${p.collector === "api" ? '<span class="chip ok">API otomatis</span>' : '<span class="chip warn">Ingest webhook</span>'}</td>
+        <td>${p.enabled ? '<span class="chip ok">aktif</span>' : '<span class="chip">nonaktif</span>'}</td>
+        ${m ? `<td class="mono small">${esc(JSON.stringify(p.config))}</td><td class="act"><button class="btn sm" data-edit="${esc(p.code)}">Ubah</button></td>` : ""}</tr>`).join("")}
+      </tbody></table></div></div>`;
+    if (!m) return;
+    const form = (p = null) => modal({ title: p ? "Ubah platform " + p.name : "Platform baru", wide: true,
+      body: `<div class="grid2"><div><label>Kode</label><input type="text" name="code" value="${esc(p ? p.code : "")}" ${p ? "disabled" : "required"} placeholder="contoh: linkedin"></div>
+        <div><label>Nama</label><input type="text" name="name" value="${esc(p ? p.name : "")}" required></div>
+        <div><label>Jalur data</label><select name="collector"><option value="ingest">Ingest webhook</option><option value="api" ${p && p.collector === "api" ? "selected" : ""}>API otomatis</option></select></div>
+        <div><label>&nbsp;</label><label class="check"><input type="checkbox" name="enabled" ${!p || p.enabled ? "checked" : ""}> Aktif</label></div></div>
+        <label>Config (JSON)</label><textarea name="config">${esc(JSON.stringify(p ? p.config : {}, null, 2))}</textarea>`,
+      onSubmit: async (f) => {
+        let config; try { config = JSON.parse(val(f, "config") || "{}"); } catch { throw new Error("Config bukan JSON yang valid"); }
+        must(await api("platforms.save", { code: p ? p.code : val(f, "code").trim().toLowerCase(), name: val(f, "name"), collector: val(f, "collector"), enabled: checked(f, "enabled"), config }));
+        toast("Platform disimpan"); await draw();
+      } });
+    $("#p-add").onclick = () => form();
+    el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => form(items.find(x => x.code === b.dataset.edit)));
+  };
+  await draw();
+}
+
+// =====================================================================
+// HALAMAN: Pengaturan
+// =====================================================================
+async function pageSettings(el) {
+  const draw = async () => {
+    const items = must(await api("settings.list")).items;
+    el.innerHTML = `<div class="card"><div class="tbl-wrap"><table><thead><tr><th>Pengaturan</th><th>Nilai</th><th></th></tr></thead><tbody>
+      ${items.map(s => `<tr><td><span class="mono">${esc(s.key)}</span><div class="muted small">${esc(s.description || "")}</div></td>
+        <td><input type="text" value="${esc(s.value)}" data-key="${esc(s.key)}"></td>
+        <td class="act"><button class="btn sm" data-save="${esc(s.key)}">Simpan</button></td></tr>`).join("")}</tbody></table></div></div>`;
+    el.querySelectorAll("[data-save]").forEach(b => b.onclick = async () => {
+      const k = b.dataset.save, v = el.querySelector(`input[data-key="${CSS.escape(k)}"]`).value;
+      const r = await api("settings.save", { key: k, value: v });
+      r.ok ? toast("Pengaturan disimpan") : toast(r.error, true);
+    });
+  };
+  await draw();
+}
+
+// =====================================================================
+// HALAMAN: Audit
+// =====================================================================
+async function pageAudit(el) {
+  el.innerHTML = `<div class="toolbar"><input id="a-q" type="text" placeholder="Cari aksi, username, target…"></div>
+    <div class="card"><div class="tbl-wrap" id="a-tbl"></div></div>`;
+  const load = async () => {
+    const items = must(await api("audit.list", { q: $("#a-q").value.trim(), limit: 300 })).items;
+    $("#a-tbl").innerHTML = items.length ? `<table><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Target</th><th>Detail</th><th>IP</th></tr></thead><tbody>
+      ${items.map(a => `<tr><td class="small">${esc(fmtDate(a.at))}</td><td>${esc(a.username || "–")}</td>
+        <td><span class="chip ${/fail|denied/.test(a.action) ? "bad" : /success/.test(a.action) ? "ok" : ""}">${esc(a.action)}</span></td>
+        <td class="mono">${esc(a.target || "")}</td><td class="mono small" style="max-width:340px;word-break:break-all">${a.detail ? esc(JSON.stringify(a.detail)) : ""}</td>
+        <td class="mono small">${esc(a.ip || "")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Tidak ada log.</div>`;
+  };
+  let deb; $("#a-q").oninput = () => { clearTimeout(deb); deb = setTimeout(load, 300); };
+  await load();
+}
+
+// =====================================================================
+// HALAMAN: Profil
+// =====================================================================
+async function pageProfile(el) {
+  const u = must(await api("me")).user;
+  state.user = u; state.perms = u.permissions;
+  el.innerHTML = `${u.must_change_password ? '<div class="alert warn">Anda wajib mengganti password sebelum memakai dashboard.</div>' : ""}
+    <div class="cols" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">
+    <div class="card"><div class="hd"><h3>Akun</h3></div><div class="bd">
+      <table><tbody>
+        <tr><td class="muted">Username</td><td><b>@${esc(u.username)}</b></td></tr>
+        <tr><td class="muted">Nama</td><td>${esc(u.full_name || "–")}</td></tr>
+        <tr><td class="muted">Email</td><td>${esc(u.email)}</td></tr>
+        <tr><td class="muted">OTP dikirim ke</td><td>${esc(u.otp_email || u.email)}</td></tr>
+        <tr><td class="muted">Workspace</td><td>${esc(u.workspace_name || (can("scope.all") ? "Semua workspace" : "–"))}</td></tr>
+        <tr><td class="muted">Peran</td><td>${u.roles.map(r => `<span class="chip brand">${esc(r)}</span>`).join("")}</td></tr>
+        <tr><td class="muted">Izin</td><td>${u.permissions.map(p => `<span class="chip">${esc(p)}</span>`).join("")}</td></tr>
+      </tbody></table></div></div>
+    <div class="card"><div class="hd"><h3>Ganti password</h3></div><div class="bd">
+      <form id="pw-form"><div id="pw-err" class="alert err hidden"></div>
+        <label>Password lama</label><input type="password" name="old_password" required autocomplete="current-password">
+        <label>Password baru <span class="hint">(min. 8, huruf + angka)</span></label><input type="password" name="new_password" required autocomplete="new-password">
+        <label>Ulangi password baru</label><input type="password" name="confirm" required autocomplete="new-password">
+        <div style="height:14px"></div><button class="btn primary" type="submit">Simpan password</button>
+        <p class="muted small">Sesi lain milik Anda akan diakhiri.</p></form></div></div></div>`;
+  $("#pw-form").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target, btn = $("button[type=submit]", f);
+    setErr("#pw-err", "");
+    if (f.new_password.value !== f.confirm.value) return setErr("#pw-err", "Konfirmasi password tidak sama");
+    busy(btn, true);
+    const r = await api("password.change", { old_password: f.old_password.value, new_password: f.new_password.value });
+    busy(btn, false);
+    if (!r.ok) return setErr("#pw-err", r.error);
+    toast("Password berhasil diganti");
+    const wasForced = state.user.must_change_password;
+    enterApp(r.user);
+    if (wasForced) location.hash = "#/" + allowedPages()[0].id;
+  });
+}
+
+boot();
+</script>
+</body>
+</html>
