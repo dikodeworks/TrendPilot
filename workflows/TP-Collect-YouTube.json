@@ -1,0 +1,346 @@
+{
+  "name": "TP-Collect-YouTube",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## TP-Collect-YouTube\n**Atas:** cari video per keyword watchlist (48 jam terakhir, urut views).\n**Bawah:** chart *mostPopular* region ID.\n\nKuota: search = 100 unit, videos = 1 unit. Kuota harian 10.000 unit → maks ±20 keyword × 4 run/hari.\n\nCredential **YouTube API Key** (Query Auth, name = `key`) di 3 node HTTP.",
+        "width": 520,
+        "height": 260
+      },
+      "id": "2185fd06-283b-4a4b-8484-d0e3b8462320",
+      "name": "Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5 */6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "bde1774f-6c37-41d1-8e4a-411bf8e031f0",
+      "name": "Tiap 6 jam",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT w.term, min(w.region) AS region\nFROM trendpilot.watchlist w\nJOIN trendpilot.platforms p ON p.code = w.platform\nWHERE w.platform = 'youtube' AND w.active AND p.enabled\nGROUP BY w.term\nORDER BY min(w.last_collected_at) NULLS FIRST\nLIMIT 20;",
+        "options": {}
+      },
+      "id": "2c90fba0-c671-4743-a889-669d298312b8",
+      "name": "Ambil watchlist",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "25"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.term }}"
+            },
+            {
+              "name": "regionCode",
+              "value": "={{ $json.region || 'ID' }}"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.toUTC().minus({ hours: 48 }).toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5dd27b39-aafd-4ecf-82d7-39b39d3ef89e",
+      "name": "Cari video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const ids = ($json.items || []).map(v => v.id && v.id.videoId).filter(Boolean);\nreturn { json: { ids: ids.join(','), count: ids.length } };"
+      },
+      "id": "d3514da3-c79a-4f50-9f8a-4ba8d2c1bba8",
+      "name": "Kumpulkan ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,statistics"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            },
+            {
+              "name": "id",
+              "value": "={{ $json.ids || 'none' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4e6a4c89-1699-4188-8645-659036e1d858",
+      "name": "Detail video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst toRow = (v, term) => {\n  const s = v.snippet || {}, st = v.statistics || {};\n  return {\n    external_id: v.id,\n    url: `https://www.youtube.com/watch?v=${v.id}`,\n    author: s.channelTitle || null,\n    title: s.title || null,\n    body: (s.description || '').slice(0, 2000),\n    hashtags: tagsOf(`${s.title || ''}\\n${s.description || ''}`),\n    matched_term: term,\n    media_type: 'video',\n    published_at: s.publishedAt || null,\n    views: num(st.viewCount),\n    likes: num(st.likeCount),\n    comments: num(st.commentCount),\n    shares: null,\n    raw: { channelId: s.channelId || null, categoryId: s.categoryId || null, tags: (s.tags || []).slice(0, 20) },\n  };\n};\n\nconst term = $('Ambil watchlist').item.json.term;\nconst rows = ($json.items || []).map(v => toRow(v, term));\nreturn { json: { platform: 'youtube', source: 'search', rows } };"
+      },
+      "id": "1ea7cabb-075b-4a60-a5a2-82f799ca9f7a",
+      "name": "Normalisasi (search)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,statistics"
+            },
+            {
+              "name": "chart",
+              "value": "mostPopular"
+            },
+            {
+              "name": "regionCode",
+              "value": "ID"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4887ccfb-1c34-4dd9-a44a-8e746518ff01",
+      "name": "Trending ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        120
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const TAG_RE = /#([\\p{L}\\p{N}_]+)/gu;\nconst tagsOf = (text) => [...new Set([...String(text || '').matchAll(TAG_RE)].map(m => m[1].toLowerCase()))];\nconst num = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\n\nconst toRow = (v, term) => {\n  const s = v.snippet || {}, st = v.statistics || {};\n  return {\n    external_id: v.id,\n    url: `https://www.youtube.com/watch?v=${v.id}`,\n    author: s.channelTitle || null,\n    title: s.title || null,\n    body: (s.description || '').slice(0, 2000),\n    hashtags: tagsOf(`${s.title || ''}\\n${s.description || ''}`),\n    matched_term: term,\n    media_type: 'video',\n    published_at: s.publishedAt || null,\n    views: num(st.viewCount),\n    likes: num(st.likeCount),\n    comments: num(st.commentCount),\n    shares: null,\n    raw: { channelId: s.channelId || null, categoryId: s.categoryId || null, tags: (s.tags || []).slice(0, 20) },\n  };\n};\n\nconst rows = $input.all().flatMap(i => (i.json.items || []).map(v => toRow(v, null)));\nreturn [{ json: { platform: 'youtube', source: 'chart', rows } }];"
+      },
+      "id": "728fa4e6-b649-40d9-944b-6ae913304670",
+      "name": "Normalisasi (chart)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_ingest($1, $2, $3::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $json.platform, $json.source, JSON.stringify($json.rows || []) ] }}"
+        }
+      },
+      "id": "147676e7-69ad-47ca-b74f-1352008711de",
+      "name": "Simpan ke DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1320,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Tiap 6 jam": {
+      "main": [
+        [
+          {
+            "node": "Ambil watchlist",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Trending ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil watchlist": {
+      "main": [
+        [
+          {
+            "node": "Cari video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cari video": {
+      "main": [
+        [
+          {
+            "node": "Kumpulkan ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kumpulkan ID": {
+      "main": [
+        [
+          {
+            "node": "Detail video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detail video": {
+      "main": [
+        [
+          {
+            "node": "Normalisasi (search)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalisasi (search)": {
+      "main": [
+        [
+          {
+            "node": "Simpan ke DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trending ID": {
+      "main": [
+        [
+          {
+            "node": "Normalisasi (chart)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalisasi (chart)": {
+      "main": [
+        [
+          {
+            "node": "Simpan ke DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false
+}

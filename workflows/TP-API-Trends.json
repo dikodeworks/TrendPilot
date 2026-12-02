@@ -1,0 +1,76 @@
+{
+  "name": "TP-API-Trends",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## TP-API-Trends\n`GET /webhook/trendpilot/trends?platform=youtube&limit=20`\n\nTanpa `platform` = semua platform. Limit default 20, maks 200 per request.\nDipakai dashboard. Credential **TrendPilot API Key** (Header Auth).",
+        "width": 460,
+        "height": 200
+      },
+      "id": "aa140de5-619f-46f0-9a72-73d0c20335f4",
+      "name": "Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "trendpilot/trends",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "allEntries",
+        "options": {}
+      },
+      "id": "3620d73e-5b16-4582-a470-4c87b9a3423b",
+      "name": "Webhook trends",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "fdb77f84-57ef-4929-bfce-b41978ecda2a"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT platform, rank, term, score, posts_24h, posts_prev_24h, growth,\n       engagement_24h, velocity_24h, sample_urls, computed_at\nFROM trendpilot.v_trends_latest\nWHERE ($1 = '' OR platform = $1)\nORDER BY platform, rank\nLIMIT $2::int;",
+        "options": {
+          "queryReplacement": "={{ [ String($json.query.platform || '').toLowerCase(), Math.min(Number($json.query.limit) || 20, 200) ] }}"
+        }
+      },
+      "id": "0d6fce98-0666-4bed-ad4f-07f841ed5943",
+      "name": "Ambil tren terbaru",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook trends": {
+      "main": [
+        [
+          {
+            "node": "Ambil tren terbaru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false
+}

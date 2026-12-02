@@ -1,0 +1,121 @@
+{
+  "name": "TP-Analyze",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## TP-Analyze\n**Tiap jam (menit 50):** hitung skor tren 24 jam, top 50 per platform → `trend_scores`.\n**Harian 03:00:** bersihkan snapshot > 30 hari, skor & log > 90 hari.\n\nRumus skor ada di `tp_compute_trends` (db/schema.sql).",
+        "width": 480,
+        "height": 220
+      },
+      "id": "1e12ac4f-92d1-4621-9aff-fce00f1ce810",
+      "name": "Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "50 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "ae536d0c-5679-431f-a3e9-9a0b5d08c186",
+      "name": "Tiap jam",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_compute_trends('24 hours', 50);",
+        "options": {}
+      },
+      "id": "119eb735-b5ea-489f-8190-92c4bd09d0e1",
+      "name": "Hitung skor tren",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      },
+      "id": "d6d53759-f64d-4952-be85-ad60db08bc43",
+      "name": "Harian 03:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM trendpilot.tp_cleanup();",
+        "options": {}
+      },
+      "id": "a1fb32f4-ac38-40ca-9d65-df1286a75ab5",
+      "name": "Bersihkan data lama",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Tiap jam": {
+      "main": [
+        [
+          {
+            "node": "Hitung skor tren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Harian 03:00": {
+      "main": [
+        [
+          {
+            "node": "Bersihkan data lama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false
+}
